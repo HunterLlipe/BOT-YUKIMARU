@@ -2,11 +2,14 @@
 const {games,TEST_CHANNEL}=require('./gameCodes');
 function extractCodes(message,game){
  const out=new Set();
- for(const embed of message.embeds||[]){
-  for(const field of embed.fields||[]){
-   if(!/^\[Código \d+\]$/i.test(field.name))continue;
-   const code=field.value.split('\n')[0].trim();
-   if(/^[A-Za-z0-9]+$/.test(code)&&field.value.includes(games[game].redeem+encodeURIComponent(code)))out.add(code.toUpperCase());
+ const host=new URL(games[game].redeem).hostname;
+ const texts=[message.content,...(message.embeds||[]).flatMap(e=>[e.description,...(e.fields||[]).map(f=>f.value)])];
+ for(const text of texts){
+  for(const match of (text||'').matchAll(/https:\/\/[^\s<>)\]]+/gi)){
+   try{
+    const u=new URL(match[0]);const code=u.searchParams.get('code');
+    if(u.hostname===host&&code&&/^[A-Za-z0-9]+$/.test(code))out.add(code.toUpperCase());
+   }catch{}
   }
  }
  return out;
