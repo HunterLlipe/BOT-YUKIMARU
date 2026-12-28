@@ -8,7 +8,7 @@ function createAnnouncementSource({findCodes}) {
   return async game=>{
     const output=[];
     for(const a of await findCodes(game)){
-      if(a.game!==game||!official(a.sourceUrl)||!Number.isSafeInteger(a.expiresAt)||a.expiresAt<=Date.now()/1000) continue;
+      if(a.game!==game||!official(a.sourceUrl)||(a.expiresAt!=null&&(!Number.isSafeInteger(a.expiresAt)||a.expiresAt<=Date.now()/1000))) continue;
       const {image,imageLanguage,...result}=a;
       buildEmbed(game,result);
       output.push(result);
