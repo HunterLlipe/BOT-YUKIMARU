@@ -2,7 +2,7 @@
 const fs = require('node:fs/promises');
 const {createHash} = require('node:crypto');
 const {games, publishTest, buildEmbed} = require('./gameCodes');
-function startMonitor(bot, {fetchAnnouncements, statePath, intervalMs=300000, onError=console.error}) {
+function startMonitor(bot, {fetchAnnouncements, statePath, intervalMs=300000, bootstrap=true, onError=console.error}) {
   if (typeof fetchAnnouncements !== 'function' || !statePath) throw new Error('Fonte e armazenamento persistente obrigatórios');
   let busy=false, stopped=false;
   async function tick() {
@@ -15,17 +15,26 @@ function startMonitor(bot, {fetchAnnouncements, statePath, intervalMs=300000, on
       for(const game of Object.keys(games)) {
         try {
           const announcements=await fetchAnnouncements(game);
+          const marker='initialized:'+game;
+          if(bootstrap&&!state[marker]) {
+            for(const a of announcements) { buildEmbed(game,a); for(const c of a.codes) state[createHash('sha256').update(game+':'+c.code.toUpperCase()).digest('hex')]='baseline'; }
+            state[marker]=true;
+            await fs.writeFile(statePath+'.tmp',JSON.stringify(state));
+            await fs.rename(statePath+'.tmp',statePath);
+            continue;
+          }
           for(const a of announcements) {
             buildEmbed(game,a);
             const keys=a.codes.map(c=>createHash('sha256').update(game+':'+c.code.toUpperCase()).digest('hex'));
             const codes=a.codes.filter((c,i)=>!state[keys[i]]);
             if(!codes.length) continue;
             // Reserve before sending: uncertain deliveries require manual reconciliation.
-            for(const k of keys) if(!state[k]) state[k]='pending';
+            const freshKeys=keys.filter(k=>!state[k]);
+            for(const k of freshKeys) state[k]='pending';
             await fs.writeFile(statePath+'.tmp',JSON.stringify(state));
             await fs.rename(statePath+'.tmp',statePath);
             await publishTest(bot,game,{...a,codes});
-            for(const k of keys) if(state[k]==='pending') state[k]='sent';
+            for(const k of freshKeys) state[k]='sent';
             await fs.writeFile(statePath+'.tmp',JSON.stringify(state));
             await fs.rename(statePath+'.tmp',statePath);
           }
