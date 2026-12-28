@@ -9,9 +9,10 @@ for (const game of Object.keys(games)) {
     const bot = {channels:{fetch:async id => {
       assert.equal(id, TEST_CHANNEL);
       assert.notEqual(id, games[game].channel);
-      return {isTextBased:()=>true, send:async payload => {
+      return {guild:{fetch:async()=>({id:'123',icon:'abc'})},isTextBased:()=>true, send:async payload => {
         sent++;
         assert.equal(payload.embeds[0].color,4532885);
+        assert.equal(payload.embeds[0].footer.icon_url,'https://cdn.discordapp.com/icons/123/abc.png?size=128');
         assert.match(payload.embeds[0].title,/7\.2/);
         assert.ok(payload.embeds[0].fields[0].value.includes(games[game].redeem+'TEST123'));
         assert.match(payload.embeds[0].fields[1].value,/^<t:\d+:R>$/);
