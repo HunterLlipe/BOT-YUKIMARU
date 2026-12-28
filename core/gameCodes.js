@@ -4,6 +4,11 @@ const games = Object.freeze({
   honkai: { channel: '894272943117439059', redeem: 'https://hsr.hoyoverse.com/gift?code=' },
   zzz: { channel: '1275281825006223360', redeem: 'https://zenless.hoyoverse.com/redemption?code=' }
 });
+const notifications = {
+  genshin: ['839061096001568808','Genshin Impact'],
+  honkai: ['994057479711367268','Honkai: Star Rail'],
+  zzz: ['1195407734263267471','Zenless Zone Zero']
+};
 const TEST_CHANNEL = '982374337107595294';
 function guildIcon(guild) {
   if (!guild?.id || !guild?.icon) throw new Error('Ícone do servidor indisponível');
@@ -32,7 +37,13 @@ async function publish(bot, game, announcement, production=false) {
   if (!channel?.isTextBased() || typeof channel.send !== 'function') throw new Error('Canal de testes indisponível');
   const guild = await channel.guild.fetch();
   const embed = buildEmbed(game, announcement, guildIcon(guild));
-  return channel.send({embeds:[embed], allowedMentions:{parse:[]}});
+  const payload={embeds:[embed], allowedMentions:{parse:[]}};
+  if(production){
+    const [role,title]=notifications[game];
+    payload.content='<@&'+role+'>, não se esqueçam de resgatar o novo código de '+title+'!';
+    payload.allowedMentions.roles=[role];
+  }
+  return channel.send(payload);
 }
 const publishTest=(bot,game,announcement)=>publish(bot,game,announcement,false);
 module.exports = {games, TEST_CHANNEL, buildEmbed, publishTest, publish, guildIcon};
