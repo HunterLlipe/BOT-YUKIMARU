@@ -13,7 +13,7 @@ const api=new REST({version:'10'}).setToken(process.env.DISCORD_TOKEN);
  for(const m of page)for(const a of m.attachments){
  count++;
  const label=[a.filename,a.description,m.content].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- if(/noticia|codigo|news|gerais/i.test(label))console.log('BANNER',g,m.id,a.id,a.filename,a.content_type,a.size,a.width,a.height);
+ console.log('BANNER',g,m.id,a.id,a.filename,a.content_type,a.size,a.width,a.height,JSON.stringify([a.description,m.content].map(x=>x?.slice(0,80))));
  }
  if(page.length<100)break;
  before=page.at(-1).id;
