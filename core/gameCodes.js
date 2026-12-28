@@ -12,7 +12,7 @@ function guildIcon(guild) {
 function buildEmbed(game, announcement, iconUrl) {
   if (!Object.hasOwn(games, game)) throw new Error('Jogo inválido');
   const {version, codes, expiresAt} = announcement;
-  if (!/^\d+\.\d+$/.test(version)) throw new Error('Versão inválida');
+  if (version != null && !/^\d+\.\d+$/.test(version)) throw new Error('Versão inválida');
   if (!Array.isArray(codes) || !codes.length || codes.length > 24) throw new Error('Códigos inválidos');
   const seen = new Set();
   const fields = codes.map(({code, rewards}, i) => {
@@ -24,7 +24,7 @@ function buildEmbed(game, announcement, iconUrl) {
     if (!Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(Date.now()/1000)) throw new Error('Prazo inválido ou expirado');
     fields.push({name:'[Fim do Resgate]', value:'<t:' + expiresAt + ':R>', inline:false});
   }
-  return {title:'Novos Códigos: Anúncio da Versão ' + version, color:4532885, footer:{text:'Taverna Hunter', ...(iconUrl ? {icon_url:iconUrl} : {})}, fields};
+  return {title:version == null ? 'Novos Códigos' : 'Novos Códigos: Anúncio da Versão ' + version, color:4532885, footer:{text:'Taverna Hunter', ...(iconUrl ? {icon_url:iconUrl} : {})}, fields};
 }
 async function publishTest(bot, game, announcement) {
   const channel = await bot.channels.fetch(TEST_CHANNEL);
