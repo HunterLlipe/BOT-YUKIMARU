@@ -1,7 +1,7 @@
 'use strict';
 const {games,publish,buildEmbed}=require('./gameCodes');
 const {readHistory}=require('./discordCodeHistory');
-function startDiscordMonitor(bot,{fetchAnnouncements,production=false,intervalMs=300000,onError=console.error,history=readHistory,send=publish}){
+function startDiscordMonitor(bot,{fetchAnnouncements,production=false,intervalMs=300000,onError=console.error,history=readHistory,send=publish,baseline=null}){
  let busy=false,stopped=false;
  async function tick(){
   if(busy||stopped)return;
@@ -12,6 +12,8 @@ function startDiscordMonitor(bot,{fetchAnnouncements,production=false,intervalMs
     try{
      const seen=await history(bot,game,production);
      const announcements=await fetchAnnouncements(game);
+     if(production && !baseline) throw new Error('Baseline obrigatório em produção');
+     if(baseline) for(const code of await baseline(bot,game,announcements)) seen.add(code.toUpperCase());
      for(const a of announcements){
       if(stopped)break;
       buildEmbed(game,a);
