@@ -6,6 +6,12 @@ module.exports = {
   execute(bot) {
     console.log(`Servidor online e bot respondendo como ${bot.user.tag}.`);
 
+    if (process.env.GAME_CODES_MODE === 'test') {
+      const {startDiscordMonitor} = require('../core/discordCodeMonitor');
+      const {standaloneAnnouncements} = require('../core/standaloneCodeSource');
+      startDiscordMonitor(bot, {fetchAnnouncements: standaloneAnnouncements, production: false});
+    }
+
     const yukimaruActivities = [
       {
         activities: [
