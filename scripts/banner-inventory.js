@@ -2,6 +2,9 @@
 const {REST,Routes}=require('discord.js');
 const api=new REST({version:'10'}).setToken(process.env.DISCORD_TOKEN);
 (async()=>{
+ for(const id of ['995700347098107964','894272943117439059','1275281825006223360']){
+ const ch=await api.get(Routes.channel(id));console.log('CHANNEL_TYPE',id,ch.type);
+ }
  for(const [g,id] of Object.entries({genshin:'1129174644029661184',honkai:'1235116439782821931',zzz:'1052944268559392829'})){
  let before,count=0;
  for(;;){
