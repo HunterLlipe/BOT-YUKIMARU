@@ -1,8 +1,8 @@
 'use strict';
 const fs = require('node:fs/promises');
 const {createHash} = require('node:crypto');
-const {games, publishTest, buildEmbed} = require('./gameCodes');
-function startMonitor(bot, {fetchAnnouncements, statePath, intervalMs=300000, bootstrap=true, onError=console.error}) {
+const {games, publish, buildEmbed} = require('./gameCodes');
+function startMonitor(bot, {fetchAnnouncements, statePath, intervalMs=300000, bootstrap=true, production=false, onError=console.error}) {
   if (typeof fetchAnnouncements !== 'function' || !statePath) throw new Error('Fonte e armazenamento persistente obrigatórios');
   let busy=false, stopped=false;
   async function tick() {
@@ -33,7 +33,7 @@ function startMonitor(bot, {fetchAnnouncements, statePath, intervalMs=300000, bo
             for(const k of freshKeys) state[k]='pending';
             await fs.writeFile(statePath+'.tmp',JSON.stringify(state));
             await fs.rename(statePath+'.tmp',statePath);
-            await publishTest(bot,game,{...a,codes});
+            await publish(bot,game,{...a,codes},production);
             for(const k of freshKeys) state[k]='sent';
             await fs.writeFile(statePath+'.tmp',JSON.stringify(state));
             await fs.rename(statePath+'.tmp',statePath);
