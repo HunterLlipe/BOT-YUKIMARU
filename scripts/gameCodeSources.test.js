@@ -13,3 +13,11 @@ test('rejects expired announcements',async()=>{
  const source=createAnnouncementSource({findCodes:async()=>[{game:'zzz',sourceUrl:'https://www.hoyolab.com/article/123',expiresAt:1}]});
  assert.deepEqual(await source('zzz'),[]);
 });
+
+test('accepts standalone code without version or expiry',async()=>{
+ const a={game:'genshin',sourceUrl:'https://www.hoyolab.com/article/123',codes:[{code:'TESTAVULSO',rewards:'Recompensa fictícia'}]};
+ const result=await createAnnouncementSource({findCodes:async()=>[a]})('genshin');
+ assert.equal(result.length,1);
+ const embed=require('../core/gameCodes').buildEmbed('genshin',result[0]);
+ assert.equal(embed.title,'Novos Códigos');assert.equal(embed.fields.length,1);
+});
