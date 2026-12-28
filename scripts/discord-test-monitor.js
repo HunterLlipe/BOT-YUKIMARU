@@ -16,6 +16,7 @@ async function main(){
   const channel=await client.channels.fetch(TEST_CHANNEL);
   assert.equal(channel.id,TEST_CHANNEL);
   const bot={user:client.user,channels:{fetch:async id=>{assert.equal(id,TEST_CHANNEL);return channel;}}};
+  if(process.argv.includes('--probe')){
   let phase=0;
   const errors=[],checked=new Set(),sent=new Set();
   const probe=startDiscordMonitor(bot,{
@@ -48,6 +49,44 @@ async function main(){
     assert.equal(checked.size,keys.length);
     console.log('REPLAY_OK', [...checked].join(','),'sent',sent.size,'duplicates',0);
   }finally{probe.stop();}
+    return client.destroy();
+  }
+  if(!process.argv.includes('--skip-preview')){
+  try {
+  const {formatRewards}=require('../core/gameCodeRewardFormat');
+  const {buildEmbed}=require('../core/gameCodes');
+  const samples={
+    genshin:['1587182127332728904','Primogems*100; Mora*50000'],
+    honkai:['1587182266889539865','Stellar Jade*100; Credits*50000'],
+    zzz:['1587182410246660187','Polychrome*100; Master Tape*1']
+  };
+  const emojis=await channel.guild.emojis.fetch();
+  for(const g of keys){
+    const [id,raw]=samples[g];
+    const get=()=>channel.messages.fetch({message:id,force:true,cache:false});
+    const msg=await get();
+    assert.equal(msg.author.id,client.user.id);
+    assert.equal(msg.channelId,TEST_CHANNEL);
+    assert(extractCodes(msg,g).has(marker(g)));
+    const line=formatRewards(g,raw);
+    const tags=[...line.matchAll(/<:([A-Za-z0-9_]+):(\d+)>/g)];
+    assert.equal(tags.length,2);
+    for(const [,name,key] of tags){
+      const emoji=emojis.get(key);
+      assert(emoji?.available && emoji.name===name,'Emoji unavailable: '+name);
+    }
+    const rewards='TESTE — código fictício, sem valor de resgate.\n'+line;
+    const embed=buildEmbed(g,{codes:[{code:marker(g),rewards}]},msg.embeds[0].footer?.iconURL);
+    if(msg.embeds[0].fields[0].value!==embed.fields[0].value){
+      await msg.edit({embeds:[embed],allowedMentions:{parse:[]}});
+    }
+    const saved=await get();
+    assert.equal(saved.embeds[0].fields[0].value,embed.fields[0].value);
+    assert(extractCodes(saved,g).has(marker(g)));
+    console.log('EMOJI_READBACK_OK',g,id,tags.length);
+  }
+  } catch(e){console.error('PREVIEW_ERROR',e.code||e.name,e.message?.slice(0,100));}
+  }
   const initial=new Map();
   startDiscordMonitor(bot,{
     production:false,intervalMs:300000,
