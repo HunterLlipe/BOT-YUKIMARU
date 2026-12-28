@@ -26,11 +26,13 @@ function buildEmbed(game, announcement, iconUrl) {
   }
   return {title:version == null ? 'Novos Códigos' : 'Novos Códigos: Anúncio da Versão ' + version, color:4532885, footer:{text:'Taverna Hunter', ...(iconUrl ? {icon_url:iconUrl} : {})}, fields};
 }
-async function publishTest(bot, game, announcement) {
-  const channel = await bot.channels.fetch(TEST_CHANNEL);
+async function publish(bot, game, announcement, production=false) {
+  if (!Object.hasOwn(games,game)) throw new Error('Jogo inválido');
+  const channel = await bot.channels.fetch(production ? games[game].channel : TEST_CHANNEL);
   if (!channel?.isTextBased() || typeof channel.send !== 'function') throw new Error('Canal de testes indisponível');
   const guild = await channel.guild.fetch();
   const embed = buildEmbed(game, announcement, guildIcon(guild));
   return channel.send({embeds:[embed], allowedMentions:{parse:[]}});
 }
-module.exports = {games, TEST_CHANNEL, buildEmbed, publishTest, guildIcon};
+const publishTest=(bot,game,announcement)=>publish(bot,game,announcement,false);
+module.exports = {games, TEST_CHANNEL, buildEmbed, publishTest, publish, guildIcon};
