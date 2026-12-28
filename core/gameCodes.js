@@ -78,8 +78,9 @@ async function publish(bot, game, announcement, production=false) {
   const message=await channel.send({...payload,nonce:'e'+key,enforceNonce:true});
   await broadcast(message);
   const [role,title]=notifications[game];
+  const object=announcement.codes.length===1?'um novo código':'os novos códigos';
   await channel.send({
-    content:'<@&'+role+'>, não se esqueçam de resgatar o novo código de '+title+'!',
+    content:'<@&'+role+'>, não se esqueçam de resgatar '+object+' de '+title+'!',
     allowedMentions:{parse:[],roles:[role]},nonce:'r'+key,enforceNonce:true
   });
   return message;
