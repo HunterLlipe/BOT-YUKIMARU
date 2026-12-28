@@ -22,9 +22,9 @@ for (const game of Object.keys(games)) {
     assert.equal(sent,1);
   });
 }
-test('rejeita duplicatas, imagem em inglês e prazo vencido',()=>{
+test('rejeita duplicatas e prazo vencido',()=>{
   const a=fixture();
   assert.throws(()=>buildEmbed('genshin',{...a,codes:[a.codes[0],a.codes[0]]}));
-  assert.throws(()=>buildEmbed('genshin',{...a,imageLanguage:'en'}));
+  assert.equal(buildEmbed('genshin',{...a,imageLanguage:'en'}).image,undefined);
   assert.throws(()=>buildEmbed('genshin',{...a,expiresAt:1}));
 });
