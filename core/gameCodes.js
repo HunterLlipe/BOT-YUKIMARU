@@ -7,9 +7,8 @@ const games = Object.freeze({
 const TEST_CHANNEL = '982374337107595294';
 function buildEmbed(game, announcement) {
   if (!Object.hasOwn(games, game)) throw new Error('Jogo inválido');
-  const {version, image, imageLanguage, codes, expiresAt} = announcement;
+  const {version, codes, expiresAt} = announcement;
   if (!/^\d+\.\d+$/.test(version)) throw new Error('Versão inválida');
-  if (!['pt-BR', 'none'].includes(imageLanguage) || new URL(image).protocol !== 'https:') throw new Error('Imagem oficial em português ou sem texto obrigatória');
   if (!Array.isArray(codes) || !codes.length || codes.length > 24) throw new Error('Códigos inválidos');
   const seen = new Set();
   const fields = codes.map(({code, rewards}, i) => {
@@ -21,7 +20,7 @@ function buildEmbed(game, announcement) {
     if (!Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(Date.now()/1000)) throw new Error('Prazo inválido ou expirado');
     fields.push({name:'[Fim do Resgate]', value:'<t:' + expiresAt + ':R>', inline:false});
   }
-  return {title:'Novos Códigos: Anúncio da Versão ' + version, color:4532885, image:{url:image}, footer:{text:'Taverna Hunter'}, fields};
+  return {title:'Novos Códigos: Anúncio da Versão ' + version, color:4532885, footer:{text:'Taverna Hunter'}, fields};
 }
 async function publishTest(bot, game, announcement) {
   const embed = buildEmbed(game, announcement);
