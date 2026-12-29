@@ -42,12 +42,11 @@ function formatRewards(game,raw){
  if(game==='zzz')aliases.denny='dennies';
  if(game==='honkai')aliases["traveler's guides"]='characterXp';
  const parts=raw.includes('*')?raw.split(';'):raw.replace(/,?\s+and\s+/gi,', ').split(/,\s+/);
- const meals=[];
- const formatted=parts.map(part=>{
+ return parts.map(part=>{
  const p=part.trim().replace(/[’]/g,"'");
  const m=p.match(/^(.+?)\s*\*\s*([\d,]+)$/)||p.match(/^([\d,.]+k?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(.+)$/i);
  if(!m){
-  if(game==='genshin' && genshinIcon(normalize(p))==='🍲'){meals.push(p);return null;}
+  if(game==='genshin' && genshinIcon(normalize(p))==='🍲')return '🍲 '+p;
   return p;
  }
  const star=p.includes('*'), name=m[star?1:2].trim(), q=m[star?2:1].toLowerCase();
@@ -58,13 +57,7 @@ function formatRewards(game,raw){
  const id=key && (aliases[key]||key);
  const emoji=(id && emojis[game][id]) || (game==='genshin' && genshinIcon(normalize(rawKey)));
  const label=id ? labels[game][id] : name;
- if(emoji==='🍲'){
-  meals.push(label+' x'+n.toLocaleString('pt-BR'));
-  return null;
- }
  return (emoji?emoji+' ':'')+label+' x'+n.toLocaleString('pt-BR');
- }).filter(item=>item!==null);
- if(meals.length)formatted.push('🍲 '+meals.join(' · '));
- return formatted.join(' · ');
+ }).join(' · ');
 }
 module.exports={formatRewards};
