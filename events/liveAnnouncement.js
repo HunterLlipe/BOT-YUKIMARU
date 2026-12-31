@@ -87,12 +87,13 @@ async function monitor(bot,readYT=youtube,readTW=twitch) {
   const c = await g.channels.fetch(liveChannelId);
   if (!c?.isTextBased() || typeof c.send !== 'function' || c.guildId !== g.id) throw Error('canal-id');
   let model;
-  let before;
+  const upper = Date.parse('2026-11-02T00:00:00-03:00');
+  let before = ((BigInt(upper)-1420070400000n)<<22n).toString();
   const cutoff = Date.parse('2026-09-01T00:00:00-03:00');
   for (;;) {
     const batch = [...(await c.messages.fetch({limit:100,cache:false,...(before?{before}:{})})).values()];
     if (!batch.length) break;
-    try { model = template(batch.filter(m=>m.createdTimestamp>=cutoff),g); break; } catch(e) { if(e.message!=='modelo-ausente') throw e; }
+    try { model = template(batch.filter(m=>m.createdTimestamp>=cutoff && m.createdTimestamp<upper),g); break; } catch(e) { if(e.message!=='modelo-ausente') throw e; }
     before = batch[batch.length-1].id;
     if(batch.length<100 || batch[batch.length-1].createdTimestamp<cutoff) break;
   }
