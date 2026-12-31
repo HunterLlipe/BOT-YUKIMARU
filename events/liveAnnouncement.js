@@ -86,7 +86,16 @@ async function monitor(bot,readYT=youtube,readTW=twitch) {
   const liveChannelId = '825598440036630538';
   const c = await g.channels.fetch(liveChannelId);
   if (!c?.isTextBased() || typeof c.send !== 'function' || c.guildId !== g.id) throw Error('canal-id');
-  const model = template(await history(c),g);
+  let model;
+  let before;
+  for (let page=0; page<10; page++) {
+    const batch = [...(await c.messages.fetch({limit:100,cache:false,...(before?{before}:{})})).values()];
+    if (!batch.length) break;
+    try { model = template(batch,g); break; } catch(e) { if(e.message!=='modelo-ausente') throw e; }
+    before = batch[batch.length-1].id;
+    if(batch.length<100) break;
+  }
+  if(!model) throw Error('modelo-ausente-historico-ampliado');
   let last;
   console.log('[live] modelo localizado');
   return async () => {
