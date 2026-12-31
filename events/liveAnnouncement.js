@@ -6,7 +6,7 @@ const games = {
   genshinimpact: ['hunterviajante'],
   honkaistarrail: ['hunterdesbravador','rotadesbravador','desbravador'],
   wutheringwaves: ['hunterrover'],
-  arknightsendfield: ['hunteradministrador']
+  arknightsendfield: ['hunterendministrador']
 };
 
 function splitTitle(title) {
