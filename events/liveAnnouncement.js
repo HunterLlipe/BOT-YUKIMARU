@@ -3,7 +3,7 @@ const norm = s => (s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().r
 
 const channelId = 'UCV6HEWwdUu363Cf0juR85GQ';
 const games = {
-  genshinimpact: ['rotaviajante','hunterviajante','viajante'],
+  genshinimpact: ['hunterviajante'],
   honkaistarrail: ['hunterdesbravador','rotadesbravador','desbravador'],
   wutheringwaves: ['hunterrover'],
   arknightsendfield: ['hunteradministrador']
