@@ -89,6 +89,11 @@ async function monitor(bot,readYT=youtube,readTW=twitch) {
   const referenceMessageId = '1532890518999269466';
   const reference = await c.messages.fetch({message:referenceMessageId,force:true,cache:false});
   const model = template([reference],g);
+  const availableRoles = [...(await g.roles.fetch()).values()];
+  const expected = ['expedicoes', ...Object.values(games).flat()];
+  const relevant = availableRoles.filter(r=>expected.includes(norm(r.name)) && !r.managed && !r.permissions.has('Administrator'));
+  console.log('[live] cargos encontrados: '+relevant.map(r=>r.name).join(', '));
+  console.log('[live] cargos específicos ausentes: '+Object.entries(games).filter(([k,names])=>!relevant.some(r=>names.includes(norm(r.name)))).map(([k])=>k).join(', '));
   let last;
   console.log('[live] modelo localizado');
   return async () => {
