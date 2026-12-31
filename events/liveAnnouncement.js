@@ -86,7 +86,8 @@ async function monitor(bot,readYT=youtube,readTW=twitch) {
   const liveChannelId = '825598440036630538';
   const c = await g.channels.fetch(liveChannelId);
   if (!c?.isTextBased() || typeof c.send !== 'function' || c.guildId !== g.id) throw Error('canal-id');
-  const reference = await c.messages.fetch('1532890518999269466');
+  const referenceMessageId = '1532890518999269466';
+  const reference = await c.messages.fetch({message:referenceMessageId,force:true,cache:false});
   const model = template([reference],g);
   let last;
   console.log('[live] modelo localizado');
