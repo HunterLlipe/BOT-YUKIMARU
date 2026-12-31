@@ -92,6 +92,7 @@ async function monitor(bot,readYT=youtube,readTW=twitch) {
   const availableRoles = [...(await g.roles.fetch()).values()];
   const expected = ['expedicoes', ...Object.values(games).flat()];
   const relevant = availableRoles.filter(r=>expected.includes(norm(r.name)) && !r.managed && !r.permissions.has('Administrator'));
+  console.log('[live] candidatos Endfield: '+availableRoles.filter(r=>/end|ministr/i.test(norm(r.name))).map(r=>JSON.stringify({name:r.name,id:r.id,managed:r.managed,administrator:r.permissions.has('Administrator')})).join(', '));
   console.log('[live] cargos encontrados: '+relevant.map(r=>r.name).join(', '));
   console.log('[live] cargos específicos ausentes: '+Object.entries(games).filter(([k,names])=>!relevant.some(r=>names.includes(norm(r.name)))).map(([k])=>k).join(', '));
   let last;
