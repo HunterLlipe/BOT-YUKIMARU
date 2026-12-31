@@ -83,7 +83,8 @@ async function monitor(bot,readYT=youtube,readTW=twitch) {
   const guilds = bot.guilds.cache.filter(g=>norm(g.name).includes('tavernahunter'));
   if (guilds.size!==1) throw Error('servidor');
   const g = guilds.first();
-  const c = await g.channels.fetch('825598440036630538');
+  const liveChannelId = '825598440036630538';
+  const c = await g.channels.fetch(liveChannelId);
   if (!c?.isTextBased() || typeof c.send !== 'function' || c.guildId !== g.id) throw Error('canal-id');
   const model = template(await history(c),g);
   let last;
