@@ -88,12 +88,13 @@ async function monitor(bot,readYT=youtube,readTW=twitch) {
   if (!c?.isTextBased() || typeof c.send !== 'function' || c.guildId !== g.id) throw Error('canal-id');
   let model;
   let before;
-  for (let page=0; page<10; page++) {
+  const cutoff = Date.parse('2026-09-01T00:00:00-03:00');
+  for (;;) {
     const batch = [...(await c.messages.fetch({limit:100,cache:false,...(before?{before}:{})})).values()];
     if (!batch.length) break;
-    try { model = template(batch,g); break; } catch(e) { if(e.message!=='modelo-ausente') throw e; }
+    try { model = template(batch.filter(m=>m.createdTimestamp>=cutoff),g); break; } catch(e) { if(e.message!=='modelo-ausente') throw e; }
     before = batch[batch.length-1].id;
-    if(batch.length<100) break;
+    if(batch.length<100 || batch[batch.length-1].createdTimestamp<cutoff) break;
   }
   if(!model) throw Error('modelo-ausente-historico-ampliado');
   let last;
