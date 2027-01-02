@@ -11,13 +11,36 @@ const json=await res.json();
 if(!json.data?.list)throw Error('feed '+json.retcode);
 return json.data.list;
 }
-(async()=>{
-for(const id of ['1588812217246285844','1588812219477524544']){
-const m=await read(test,id);console.log('CHECK',id,m.attachments.length,m.embeds[0]?.title,!!m.embeds[0]?.image,m.mentions.length);}
-for(const lang of ['pt-pt','ja-jp','en-us']){
-const l=await feed(2,3,lang);
-const v=l.find(x=>/cutscene/i.test(x.post.subject))||l[1];
-console.log('SCHEMA',lang,Object.keys(v).join(','),Object.keys(v.post).join(','),JSON.stringify(v.post).match(/.{0,25}(?:youtu|video_id).{0,75}/g)?.slice(0,3).join(' '),v.post.created_at,v.post.subject);
-if(lang==='pt-pt')console.log('TITLES',l.map(x=>x.post.subject.slice(0,32)).join('|'));
+function classify(title,body=''){
+ const t=title+' '+body;
+ if(/cut[ -]?scene|cinemática|cena de animação|cena animada|spoiler|animação da missão/i.test(title))return;
+ if(/constelação/i.test(body)&&/gnosis|visão|brilho estelar|lunar/i.test(body))return 'drip';
+ if(/descrição.*missão|missão (?:do mundo|lendária|de personagem|do arconte)/i.test(title))return 'quest';
+ if(/prévia.*(?:armas?|artefatos?)|nov[ao]s? (?:armas?|artefatos?)/i.test(title))return 'gear';
+ if(/trailer|teaser|vídeo|videoclipe|demonstração|coletânea|youtube\.com|youtu\.be/i.test(t))return 'video';
 }
-})().catch(e=>console.log('CHECK_ERR',e.message));
+const {JSDOM}=require('jsdom');
+const channel='1129174644029661184';
+async function detail(id){
+ const res=await fetch('https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id='+id,{headers:{'x-rpc-language':'pt-pt','x-rpc-client_type':'4'},signal:AbortSignal.timeout(15000)});
+ const j=await res.json();if(!j.data?.post?.post)throw Error('detail '+j.retcode);
+ return j.data.post;
+}
+function plain(html){
+ const doc=new JSDOM(html).window.document;
+ for(const br of doc.querySelectorAll('br'))br.replaceWith('\n');
+ for(const p of doc.querySelectorAll('p,li,div,h1,h2,h3'))p.append('\n');
+ return doc.body.textContent.replace(/\u00a0/g,' ').split('\n').map(x=>x.trim()).filter(Boolean).join('\n');
+}
+async function emojis(){
+const me=await rest.get(Routes.user('@me'));
+const {items}=await rest.get('/applications/'+me.id+'/emojis');
+return items.filter(x=>/gi_elemento/i.test(x.name));
+}
+(async()=>{
+const es=await emojis();console.log('EMOTES',es.map(x=>x.name+':'+x.id).join(','));
+const l=await feed(2,3);
+const v=l.find(x=>x.post.subject.startsWith('Videoclipe'));
+const d=await detail(v.post.post_id);
+console.log('INFO',JSON.stringify([v.video,d.video,d.post.content,d.post.structured_content]).slice(0,1100));
+})().catch(e=>console.log('ERROR',e.message));
