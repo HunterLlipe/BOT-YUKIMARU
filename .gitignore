@@ -111,6 +111,3 @@ tests/
 replit.nix
 
 .env
-
-# Estado local do monitor de códigos
-.yukimaru-game-codes/

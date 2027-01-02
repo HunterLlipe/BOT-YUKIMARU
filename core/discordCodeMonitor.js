@@ -1,6 +1,30 @@
 'use strict';
 const {games,publish,buildEmbed}=require('./gameCodes');
 const {readHistory}=require('./discordCodeHistory');
+function freshAnnouncements(game,announcements,seen){
+ const used=new Set(seen);
+ const batches=[];
+ let size=0;
+ for(const a of announcements){
+  const embed=buildEmbed(game,a);
+  for(const [i,c] of a.codes.entries()){
+   const key=c.code.toUpperCase();
+   if(used.has(key))continue;
+   used.add(key);
+   const cost=embed.fields[i].value.length+16;
+   let last=batches.at(-1);
+   if(!last||last.version!==a.version||last.expiresAt!==a.expiresAt||
+      last.codes.length>=24||size+cost>5600){
+    last={...a,codes:[]};
+    batches.push(last);
+    size=0;
+   }
+   last.codes.push(c);
+   size+=cost;
+  }
+ }
+ return batches;
+}
 function startDiscordMonitor(bot,{fetchAnnouncements,production=false,intervalMs=300000,onError=console.error,history=readHistory,send=publish,baseline=null}){
  let busy=false,stopped=false;
  async function tick(){
@@ -14,13 +38,9 @@ function startDiscordMonitor(bot,{fetchAnnouncements,production=false,intervalMs
      const announcements=await fetchAnnouncements(game);
      if(production && !baseline) throw new Error('Baseline obrigatório em produção');
      if(baseline) for(const code of await baseline(bot,game,announcements)) seen.add(code.toUpperCase());
-     for(const a of announcements){
+     for(const batch of freshAnnouncements(game,announcements,seen)){
       if(stopped)break;
-      buildEmbed(game,a);
-      const codes=a.codes.filter(c=>!seen.has(c.code.toUpperCase()));
-      if(!codes.length)continue;
-      await send(bot,game,{...a,codes},production);
-      for(const c of codes)seen.add(c.code.toUpperCase());
+      await send(bot,game,batch,production);
      }
     }catch(e){onError(e);}
    }
