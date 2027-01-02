@@ -132,7 +132,21 @@ async function verify(){
  const value=m.embeds[0].fields[0].value;
  console.log('LIVE cryo',value===expected, value.includes(e.id),value.length,e.id);
 }
+async function repair(){
+ const id='1588812219477524544';
+ const m=await read(test,id);
+ const es=await emojis(),e=es.find(x=>x.name==='TH_GI_elemento_cryo');
+ const expected='<:'+e.name+':'+e.id+'>Cryo';
+ const embed=m.embeds[0];
+ if(!embed.title.includes('Anastasya')||!m.content.includes('Exemplo histórico'))throw Error('preview mismatch');
+ if(embed.fields[0].value!==expected){
+ embed.fields[0].value=expected;
+ const {title,description,color,fields,image,footer}=embed;
+ await rest.patch(Routes.channelMessage(test,id),{body:{embeds:[{title,description,color,fields,image:{url:image.url},footer:{text:footer.text,icon_url:footer.icon_url}}],allowed_mentions:{parse:[]}}});
+ }
+ await verify();
+}
 if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02'){
-verify().catch(e=>console.log('ERROR verification',e.message));
+repair().catch(e=>console.log('ERROR verification',e.message));
 scan(true).catch(e=>console.log('ERROR sample',e.message)).finally(()=>{tick();setInterval(tick,60000)});
 }
