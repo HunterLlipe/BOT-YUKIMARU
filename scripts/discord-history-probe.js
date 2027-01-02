@@ -34,8 +34,15 @@ async function artifact(worker,cv){
  return r.data.text.trim().replace(/\s+/g,' ');
  }
  const name=await region(.07,.25,.86,.115,'7');
- const two=await region(.416,.438,.57,.092,'7');
+ let two=await region(.416,.438,.57,.092,'7');
+ if(!/\d/.test(two))two=await region(.08,.427,.88,.117,'6');
  const four=await region(.08,.537,.85,Math.max(.14,cv.height/w-1.79),'6');
+ return cleanArtifact(name,two,four);
+}
+function cleanArtifact(name,two,four){
+ name=name.replace(/^(?:[a-z]{1,2}|[A-Z]) (?=[A-ZÀ-Ú])/,'').replace(/ (?:[a-z]|[A-Z]{1,2}\.?)$/,'');
+ two=two.replace(/^[^\p{L}]+/u,'').replace(/ATQ\+/,'ATQ +').replace(/%,$/,'%.');
+ four=four.replace(/^.{1,28}?\s(?=(?:Nos \d+s|Ao desencadear|Quando o portador lançar|O Dano causado)\b)/,'').replace(/Britho/g,'Brilho').replace(/Estreta/g,'Estrela');
  return {name,two,four:four.replace('após após','após').replace('aumenta à Taxa','aumenta a Taxa').replace('Ão possuir','Ao possuir').replace('1] acúmulo','1 acúmulo')};
 }
-(async()=>{for(const id of ['46159967','47725768']){const d=await detail(id);await recognize(d.image_list.filter(i=>i.height>i.width*1.6),async(data,img,w,cv)=>console.log('TVREAD',id,JSON.stringify(await artifact(w,cv))))}})().catch(e=>console.log('TVREAD error',e.message))
+(async()=>{for(const id of ['46159967','47725768']){const d=await detail(id);await recognize(d.image_list.filter(i=>i.height>i.width*1.6),async(data,img,w,cv)=>console.log('TVCLEAN',id,JSON.stringify(await artifact(w,cv))))}})().catch(e=>console.log('TVCLEAN error',e.message))
