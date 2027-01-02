@@ -37,7 +37,12 @@ const me=await rest.get(Routes.user('@me'));
 const {items}=await rest.get('/applications/'+me.id+'/emojis');
 return items.filter(x=>/gi_elemento/i.test(x.name));
 }
-function render(kind,title,body,image,es){
+async function hunterIcon(){
+ const guild=await rest.get(Routes.guild('825292359960887317'));
+ if(!guild.icon)throw Error('Taverna sem ícone');
+ return 'https://cdn.discordapp.com/icons/'+guild.id+'/'+guild.icon+'.png?size=128';
+}
+function render(kind,title,body,image,es,icon){
  const lines=body.split('\n');
  const fields=[];
  let description=body;
@@ -61,7 +66,7 @@ function render(kind,title,body,image,es){
  if(!fields.length)return;
  }
  if(!description||!image||description.length>4096||fields.some(f=>!f.value||f.value.length>1024)||description.length+JSON.stringify(fields).length>5500)return;
- return {title,description,fields,color:kind==='drip'?39129:10509236,image:{url:image},footer:{text:'Taverna Hunter'}};
+ return {title,description,fields,color:kind==='drip'?39129:10509236,image:{url:image},footer:{text:'Taverna Hunter',icon_url:icon}};
 }
 function youtube(d){
 const raw=JSON.stringify(d.post);
@@ -112,7 +117,7 @@ async function scan(sample=false){
  const kind=classify(p.subject,body);
  if(!kind)continue;
  const image=(kind==='drip'&&d.image_list?.find(i=>i.width===i.height)?.url)||d.image_list?.[0]?.url||d.post.images?.[0];
- const payload=kind==='video'?await video(p,d):render(kind,p.subject,body,image,es);
+ const payload=kind==='video'?await video(p,d):render(kind,p.subject,body,image,es,await hunterIcon());
  if(!payload){console.log('DRY review',kind,id);continue}
  const bannerId=['gear','drip'].includes(kind)?'1235115364359209011':'1235115349712699393';
  const banner=await read(channel,bannerId);
@@ -172,3 +177,14 @@ const {extractCodes}=require('../core/discordCodeHistory');
 verify().catch(e=>console.log('ERROR verification',e.message));
 scan(true).catch(e=>console.log('ERROR sample',e.message)).finally(()=>{tick();setInterval(tick,60000)});
 }
+
+async function fixFooter(){
+ const id='1588815460332339342',m=await read(test,id);
+ const {title,description,color,fields,image}=m.embeds[0];
+ if(!title.startsWith('Danica -')||m.author.id!==(await rest.get(Routes.user('@me'))).id)throw Error('target');
+ const icon_url=await hunterIcon();
+ await rest.patch(Routes.channelMessage(test,id),{body:{embeds:[{title,description,color,fields,image:{url:image.url},footer:{text:'Taverna Hunter',icon_url}}],allowed_mentions:{parse:[]}}});
+ const e=(await read(test,id)).embeds[0];
+ console.log('DAN icon',e.footer.icon_url===icon_url,e.title===title,e.fields[0].value===fields[0].value,e.image.url===image.url);
+}
+if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02')fixFooter().catch(e=>console.log('DAN icon error',e.message));
