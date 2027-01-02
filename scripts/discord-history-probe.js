@@ -1,7 +1,7 @@
 'use strict';
 const {REST,Routes}=require('discord.js');
 const rest=new REST({version:'10'}).setToken(process.env.DISCORD_TOKEN);
-const test='982374337107595294', source='825305660144615444';
+const source='825305660144615444';
 const read=(c,id)=>rest.get(Routes.channelMessage(c,id));
 async function feed(gid,type,lang='pt-pt'){
 const url='https://bbs-api-os.hoyolab.com/community/post/wapi/getNewsList?gids='+gid+'&type='+type+'&page_size=20';
@@ -14,6 +14,7 @@ return json.data.list;
 function classify(title,body=''){
  const t=title+' '+body;
  if(/cut[ -]?scene|cinemática|cena de animação|cena animada|spoiler|animação da missão/i.test(title))return;
+ if(/(?:aviso|notificaç[aã]o).*manutenç[aã]o|manutenç[aã]o.*atualizaç[aã]o/i.test(title))return 'maintenance';
  if(/constelação/i.test(body)&&/gnosis|visão|eixo estelar|brilho estelar|lunar/i.test(body))return 'drip';
  if(/descrição.*missão|missão (?:do mundo|lendária|de personagem|do arconte)/i.test(title))return 'quest';
  if(/prévia.*(?:armas?|artefatos?)|nov[ao]s? (?:armas?|artefatos?)/i.test(title))return 'gear';
@@ -65,8 +66,9 @@ function render(kind,title,body,image,es,icon){
  for(let i=1;i<parts.length;i+=2)fields.push({name:/início|disponibilidade/i.test(parts[i])?'[Início]':'[Elegibilidade]',value:parts[i+1].trim(),inline:false});
  if(!fields.length)return;
  }
- if(!description||!image||description.length>4096||fields.some(f=>!f.value||f.value.length>1024)||description.length+JSON.stringify(fields).length>5500)return;
- return {title,description,fields,color:kind==='drip'?39129:10509236,image:{url:image},footer:{text:'Taverna Hunter',icon_url:icon}};
+ if(['maintenance','gear'].includes(kind)&&description.length>3500)description=description.slice(0,3400)+'…';
+ if(!description||(!image&&!['maintenance','gear'].includes(kind))||description.length>4096||fields.some(f=>!f.value||f.value.length>1024)||description.length+JSON.stringify(fields).length>5500)return;
+ return {title,description,fields,color:kind==='drip'?39129:10509236,image:image?{url:image}:undefined,footer:{text:'Taverna Hunter',icon_url:icon}};
 }
 function youtube(d){
 const raw=JSON.stringify(d.post);
@@ -79,7 +81,7 @@ for(const lang of ['en-us','ja-jp']){
 const l=await feed(2,3,lang);
 const same=l.filter(x=>x.post.post_id===p.post_id);
 const matches=same.length?same:l.filter(x=>Math.abs(x.post.created_at-p.created_at)<90&&!/cutscene|ムービー「.*ネタバレ/i.test(x.post.subject));
-if(matches.length!==1){console.log('DRY ambiguous',lang,matches.length);return;}
+if(matches.length!==1||/cut[ -]?scene|spoiler/i.test(matches[0].post.subject)){console.log('DRY ambiguous',lang,matches.length);return;}
 const v=matches[0];
 const obj=await detail(v.post.post_id,lang);
 const url=youtube(obj);
@@ -87,26 +89,48 @@ console.log('DRY video',lang,v.post.subject,!!url);
 if(!url||urls.includes(url))return;
 urls.push(url);
 }
-return p.subject+'\n🇬🇧 [Videoclipe em Inglês]('+urls[0]+')\n🇯🇵 [Videoclipe em Japonês]('+urls[1]+')';
+const label=/teaser/i.test(p.subject)?'Teaser':/trailer/i.test(p.subject)?'Trailer':/\bEP\b/i.test(p.subject)?'EP':'Videoclipe';
+return p.subject+'\n🇬🇧 ['+label+' em Inglês]('+urls[0]+')\n🇯🇵 ['+label+' em Japonês]('+urls[1]+')';
 }
-async function scan(sample=false){
- const es=await emojis();
- if(es.length<7)throw Error('elementos ausentes');
- const items=new Map();
- for(const gid of [2,6,8]){
- for(const type of [1,3]){
- try{const l=await feed(gid,type);
- console.log('DRY feed',gid,type,l.length);
- for(const x of l)if(gid===2)items.set(x.post.post_id,x);
- }catch(e){console.log('ERROR feed',gid,type,e.message)}
- }}
- let count=0,skip=0;
- for(const [id,x] of items){
- const p=x.post;
- if(/cut[ -]?scene|cinemática|spoiler|cena animada/i.test(p.subject)){skip++;continue}
- if(!sample&&(Date.now()/1000-p.created_at>86400||seen.has(id)))continue;
- if(sample&&!/videoclipe animado|descrição.*missão|constelação/i.test(p.subject+' '+p.content))continue;
- try{
+
+// Use the channel history as a restart-safe receipt for each half of the announcement.
+const activation=Date.parse('2027-01-02T07:09:00Z')/1000;
+const recent=()=>rest.get(Routes.channelMessages(source),{query:new URLSearchParams({limit:'100'})});
+const log=(...args)=>console.log('[teyvat]',...args);
+async function publish(m){
+ if(m.flags&1)return;
+ try{await rest.post(Routes.channelMessageCrosspost(source,m.id))}
+ catch(e){if(e.code!==40033)throw e}
+}
+async function deliver(id,kind,payload,banner,me){
+ const history=await recent();
+ const name='teyvat-'+id+'.png';
+ const own=m=>m.author.id===me;
+ const first=history.find(m=>own(m)&&m.attachments.some(a=>a.filename===name));
+ const matched=history.find(m=>kind==='video'?payload.match(/watch\?v=([\w-]+)/g).some(v=>m.content.includes(v.slice(8))):m.embeds.some(e=>e.title===payload.title));
+ if(matched&&!first){log('already present',id);return}
+ const send=(suffix,body,files)=>rest.post(Routes.channelMessages(source),{body:{...body,allowed_mentions:{parse:[]},nonce:'ty'+id+suffix,enforce_nonce:true},files});
+ let b=first;
+ if(!b){
+ const r=await fetch(banner.url,{signal:AbortSignal.timeout(15000)});
+ if(!r.ok||!r.headers.get('content-type')?.startsWith('image/'))throw Error('banner unavailable');
+ b=await send('b',{},[{name,data:Buffer.from(await r.arrayBuffer())}]);
+ }
+ await publish(b);
+ if(matched&&!own(matched))return;
+ const m=matched||await send('n',kind==='video'?{content:payload}:{embeds:[payload]});
+ if(kind==='video'){
+ let valid=false;
+ for(const delay of [1500,4000,9000]){
+ await new Promise(resolve=>setTimeout(resolve,delay));
+ if((await read(source,m.id)).embeds.filter(e=>e.video?.url).length>=2){valid=true;break}
+ }
+ if(!valid)throw Error('players pending');
+ }
+ await publish(m);
+ log('published',id,kind,b.id,m.id);
+}
+async function prepare(id,p,es){
  const d=await detail(id);
  let body=plain(d.post.content);
  if(d.post.structured_content){
@@ -114,66 +138,65 @@ async function scan(sample=false){
  const rich=ops.map(x=>typeof x.insert==='string'?x.insert:'\n').join('').trim();
  if(/◆ Nome:/.test(rich)&&/◆ Constelação:/.test(rich))body=rich;
  }
- const kind=classify(p.subject,body);
- if(!kind)continue;
+ if(/cut[ -]?scene|cinemática|spoiler|cena (de animação|animada)/i.test(p.subject+' '+body))return;
+ const kind=classify(p.subject,body)||(youtube(d)?'video':null);
+ if(!kind)return;
  const image=(kind==='drip'&&d.image_list?.find(i=>i.width===i.height)?.url)||d.image_list?.[0]?.url||d.post.images?.[0];
  const payload=kind==='video'?await video(p,d):render(kind,p.subject,body,image,es,await hunterIcon());
- if(!payload){console.log('DRY review',kind,id);continue}
- const bannerId=['gear','drip'].includes(kind)?'1235115364359209011':'1235115349712699393';
- const banner=await read(channel,bannerId);
- if(!banner.attachments[0])throw Error('banner');
- const pair=[{file:banner.attachments[0].filename},{allowed_mentions:{parse:[]},...(kind==='video'?{content:payload}:{embeds:[payload]})}];
- console.log('DRY prepared',kind,id,pair[0].file,JSON.stringify(pair).length);
- if(!sample)seen.add(id);
- count++;
- }catch(e){console.log('ERROR item',id,e.message)}
- }
- console.log('READY simulation',count,'skipped',skip);
+ if(!payload)throw Error('missing fields or video');
+ if(['maintenance','gear'].includes(kind))payload.url='https://www.hoyolab.com/article/'+id;
+ const bannerId=kind==='maintenance'?'1235115474325340160':['gear','drip'].includes(kind)?'1235115364359209011':'1235115349712699393';
+ const banner=(await read(channel,bannerId)).attachments[0];
+ if(!banner)throw Error('no banner');
+ return {kind,payload,banner};
 }
-const seen=new Set();
-let lastSlot='';
-async function tick(){
- const now=new Date(Date.now()-10800000);
- const slot=now.toISOString().slice(0,13);
- if(![1,2,4,7].includes(now.getUTCHours())||slot===lastSlot)return;
- lastSlot=slot;
- try{await scan()}catch(e){console.log('ERROR',e.message);lastSlot=''}
-}
-async function verify(){
- const m=await read(test,'1588812219477524544');
- const es=await emojis(),e=es.find(x=>x.name==='TH_GI_elemento_cryo');
- const expected='<:'+e.name+':'+e.id+'>Cryo';
- const value=m.embeds[0].fields[0].value;
- console.log('LIVE cryo',value===expected, value.includes(e.id),value.length,e.id);
-}
-if(process.argv.includes('--history-only')){
-'use strict';
-require('dotenv').config();
-const {REST,Routes}=require('discord.js');
-const {games,TEST_CHANNEL}=require('../core/gameCodes');
-const {extractCodes}=require('../core/discordCodeHistory');
-(async()=>{
- const rest=new REST({version:'10'}).setToken(process.env.DISCORD_TOKEN);
- const me=await rest.get(Routes.user('@me'));
- for(const [game,config] of Object.entries(games)){
-  for(const id of [config.channel,TEST_CHANNEL]){
-   let before,count=0;const codes=new Set();
-   for(;;){
-    const query=new URLSearchParams({limit:'100'});
-    if(before)query.set('before',before);
-    const page=await rest.get(Routes.channelMessages(id),{query});
-    count+=page.length;
-    for(const msg of page)if(msg.author.id===me.id)for(const code of extractCodes(msg,game))codes.add(code);
-    if(page.length<100)break;
-    const next=page.at(-1).id;if(next===before)throw Error('pagination stalled');before=next;
-   }
-   console.log('HISTORY_OK',game,id===TEST_CHANNEL?'test':'official',count,codes.size);
-  }
- }
- console.log('HISTORY_PROBE_COMPLETE');
-})().catch(e=>{console.error('HISTORY_PROBE_FAILED',e.status||e.code||e.name);process.exitCode=1;});
 
-}else if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02'){
-verify().catch(e=>console.log('ERROR verification',e.message));
-scan(true).catch(e=>console.log('ERROR sample',e.message)).finally(()=>{tick();setInterval(tick,60000)});
+const done=new Set();
+async function scan(){
+ const items=new Map();
+ for(const gid of [2,6,8])for(const type of [1,3]){
+ try{
+ const rows=await feed(gid,type);
+ log('feed',gid,type,rows.length);
+ if(gid===2)for(const {post:p} of rows)items.set(p.post_id,p);
+ }catch(e){log('feed error',gid,type,e.message);if(gid===2)throw e}
+ }
+ const me=await rest.get(Routes.user('@me')),es=await emojis();
+ let failed=false;
+ for(const [id,p] of [...items].sort((a,b)=>a[1].created_at-b[1].created_at)){
+ if(!(p.created_at>=Math.max(activation,Date.now()/1000-86400))||done.has(id))continue;
+ try{
+ const pair=await prepare(id,p,es);
+ if(pair)await deliver(id,pair.kind,pair.payload,pair.banner,me.id);
+ done.add(id);
+ }catch(e){failed=true;log('pending',id,e.message)}
+ }
+ if(failed)throw Error('retry pending');
+ log('scan complete');
 }
+async function preflight(){
+ const ch=await rest.get(Routes.channel(source));
+ if(ch.type!==5||ch.guild_id!=='825292359960887317'||typeof Routes.channelMessageCrosspost!=='function')throw Error('announcement channel');
+ await recent();
+ const es=await emojis();
+ if(es.length<7)throw Error('emojis');
+ for(const id of ['1235115349712699393','1235115364359209011','1235115474325340160'])if(!(await read(channel,id)).attachments.length)throw Error('banner');
+ log('ready',source,'01 02 04 07 America/Sao_Paulo');
+}
+let busy=false,slot='',ready=false,next=0;
+async function tick(){
+ if(busy||Date.now()<next)return;
+ busy=true;
+ try{
+ if(!ready){await preflight();ready=true}
+ const local=new Date(Date.now()-10800000);
+ const key=local.toISOString().slice(0,13);
+ if([1,2,4,7].includes(local.getUTCHours())&&key!==slot){await scan();slot=key}
+ }catch(e){log('retry',e.message);next=Date.now()+300000}
+ finally{busy=false}
+}
+module.exports=function start(){
+ if(process.env.RAILWAY_SERVICE_ID!=='47b64ce0-4ce8-4d0b-93c2-5b626133405f')return;
+ tick();setInterval(tick,60000);
+};
+(async()=>{await preflight();for(const id of ['47351623','48002343','47989075','47788141']){const d=await detail(id);const pair=await prepare(id,d.post,await emojis());log('check',id,pair?.kind,pair?.payload?.title,pair?.payload?.fields?.map(x=>x.name).join(','))}})().catch(e=>log('failed',e.message));
