@@ -66,7 +66,7 @@ async function main() {
     let listenArgs;
     let loginCalled = false;
     const app = { get() {}, listen(...args) { listenArgs = args; } };
-    class OfflineClient { once() {} login() { loginCalled = true; } }
+    class OfflineClient { login() { loginCalled = true; } }
     const context = {
       __dirname: root, console, global: {},
       process: { env: port ? { PORT: port } : {}, on() {} },

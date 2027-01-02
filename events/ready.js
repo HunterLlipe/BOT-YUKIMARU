@@ -6,33 +6,11 @@ module.exports = {
   execute(bot) {
     console.log(`Servidor online e bot respondendo como ${bot.user.tag}.`);
 
-    if (process.env.GAME_CODES_MODE === 'production') {
+    if (['test','production'].includes(process.env.GAME_CODES_MODE)) {
       const {startDiscordMonitor} = require('../core/discordCodeMonitor');
       const {standaloneAnnouncements} = require('../core/standaloneCodeSource');
       const {baseline} = require('../core/discordCodeBaseline');
-      const {readHistory} = require('../core/discordCodeHistory');
-      const {publish} = require('../core/gameCodes');
-      startDiscordMonitor(bot, {
-        production: true,
-        fetchAnnouncements: standaloneAnnouncements,
-        history: async (client, game) => {
-          const seen = await readHistory(client, game, true);
-          console.log('[game-codes] history', game, seen.size);
-          return seen;
-        },
-        baseline: async (client, game, rows) => {
-          const saved = await baseline(client, game, rows);
-          if (!saved.length) throw Error('Empty baseline');
-          console.log('[game-codes] baseline', game, saved.length, 'source', rows.length);
-          return saved;
-        },
-        send: async (client, game, announcement) => {
-          const message = await publish(client, game, announcement, true);
-          console.log('[game-codes] sent', game, message.id);
-        },
-        onError: e => console.error('[game-codes] failed', e.code || e.name, e.message?.slice(0,100))
-      });
-      console.log('[game-codes] production 300000');
+      startDiscordMonitor(bot, {fetchAnnouncements: standaloneAnnouncements, production: process.env.GAME_CODES_MODE === 'production', baseline});
     }
 
     const yukimaruActivities = [

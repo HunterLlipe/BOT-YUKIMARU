@@ -1,0 +1,18 @@
+name: Game codes diagnostics
+on:
+  push:
+    branches: [feature/automatic-game-codes]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/gameCodes.test.js scripts/gameCodeSources.test.js scripts/hoyoCodeCandidates.test.js scripts/gameCodeRewardFormat.test.js scripts/gameCodeMonitor.test.js scripts/discordCodeMonitor.test.js
+      - run: node scripts/probe-game-codes.js

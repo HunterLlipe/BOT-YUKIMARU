@@ -67,8 +67,4 @@ botWeb.get('/items', (req, res) => {
 });
 
 botWeb.listen(process.env.PORT || 3000, '0.0.0.0');
-bot.once('ready', () => {
-  try { require('./core/teyvatNews')(); }
-  catch (error) { console.error('[teyvat] startup error', error.message); }
-});
 bot.login(process.env.DISCORD_TOKEN);
