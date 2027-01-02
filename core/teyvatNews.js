@@ -148,7 +148,7 @@ async function prepare(id,p,es){
  const payload=kind==='video'?await video(p,d):render(kind,p.subject,body,image,es,await hunterIcon());
  if(!payload)throw Error('missing fields or video');
  if(kind!=='video'&&(payload.title.length>256||payload.fields.length>25))throw Error('embed limits');
- if(['maintenance','gear'].includes(kind))payload.url='https://www.hoyolab.com/article/'+id;
+ if(kind==='maintenance'||(kind==='gear'&&!/\barmas?\b/i.test(p.subject)))payload.url='https://www.hoyolab.com/article/'+id;
  const bannerId=kind==='maintenance'?'1235115474325340160':['gear','drip'].includes(kind)?'1235115364359209011':'1235115349712699393';
  const banner=(await read(channel,bannerId)).attachments[0];
  if(!banner)throw Error('no banner');
