@@ -2,8 +2,7 @@ async function detail(id,lang="pt-pt"){
  const res=await fetch('https://bbs-api-os.hoyolab.com/community/post/wapi/getPostFull?post_id='+id,{headers:{'x-rpc-language':lang,'x-rpc-client_type':'4'},signal:AbortSignal.timeout(15000)});
  const j=await res.json();if(!j.data?.post?.post)throw Error('detail '+j.retcode);
  return j.data.post;
-}
-async function recognize(images,fn){
+}async function recognize(images,fn){
  const {createWorker,OEM}=require('tesseract.js');
  const {langPath}=require('@tesseract.js-data/por');
  const {createCanvas,loadImage}=require('canvas');
@@ -16,8 +15,27 @@ async function recognize(images,fn){
  if(img.width*img.height>6000000)throw Error('dimensions');
  const cv=createCanvas(img.width*2,img.height*2),ctx=cv.getContext('2d');ctx.drawImage(img,0,0,cv.width,cv.height);
  const {data}=await worker.recognize(cv.toBuffer(),{},{text:true,blocks:true});
- await fn(data,img);
+ await fn(data,img,worker,cv);
  }
  }finally{await worker.terminate()}
 }
-(async()=>{for(const id of ['47722989','46159967']){const d=await detail(id);await recognize(d.image_list.filter(i=>i.height>i.width*1.6),async data=>console.log('TVSCAN',id,data.confidence,JSON.stringify(data.text.slice(0,1050))))}})().catch(e=>console.log('TVSCAN error',e.message))
+
+async function artifact(worker,cv){
+ const ctx=cv.getContext('2d'),w=cv.width,im=ctx.getImageData(0,0,w,cv.height);
+ for(let i=0;i<im.data.length;i+=4){
+ const v=im.data[i]<155&&im.data[i+1]<145?0:255;
+ im.data[i]=im.data[i+1]=im.data[i+2]=v;
+ }
+ ctx.putImageData(im,0,0);
+ const png=cv.toBuffer();
+ async function region(x,y,width,height,mode){
+ await worker.setParameters({tessedit_pageseg_mode:mode});
+ const r=await worker.recognize(png,{rectangle:{left:Math.round(x*w),top:Math.round(y*w),width:Math.round(width*w),height:Math.round(height*w)}});
+ return r.data.text.trim().replace(/\s+/g,' ');
+ }
+ const name=await region(.07,.25,.86,.115,'7');
+ const two=await region(.44,.438,.52,.092,'7');
+ const four=await region(.08,.537,.85,Math.max(.14,cv.height/w-1.46),'6');
+ return {name,two,four};
+}
+(async()=>{for(const id of ['46159967','47725768']){const d=await detail(id);await recognize(d.image_list.filter(i=>i.height>i.width*1.6),async(data,img,w,cv)=>console.log('TVART',id,JSON.stringify(await artifact(w,cv))))}})().catch(e=>console.log('TVART error',e.message))
