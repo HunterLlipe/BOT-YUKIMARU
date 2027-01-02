@@ -17,12 +17,8 @@ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase
 const dishes=new Set(['grace of everwinter','order of the morning','energy-replenishing meal','hoarfrost soup','iridescent aria','sweet madame','adeptus\' temptation','universal peace','come and get it','almond tofu','mondstadt hash brown','pile em up','satisfying salad','delicious sweet madame','frango assado com mel','tentacao de adeptus']);
 for(const dish of [...dishes])if(labels.genshin[dish])dishes.add(normalize(labels.genshin[dish]));
 function materialEmoji(pattern,fallback){
- const cache=global.bot?.guilds?.cache?.get('825292359960887317')?.emojis?.cache;
- const found=cache?.find(e=>{
-  if(e.available===false || !/^t[wh]_gi_/i.test(e.name))return false;
-  return pattern.test(normalize(e.name.slice(6)).replace(/_/g,''));
- });
- return found ? found.toString() : fallback;
+ const found=emojis.materials.find(e=>pattern.test(normalize(e.name.slice(6)).replace(/_/g,'')));
+ return found ? '<:'+found.name+':'+found.id+'>' : fallback;
 }
 function genshinIcon(k){
  if(/^(?:adventurer's experience|wanderer's advice|exp do (?:heroi|aventureiro))$/.test(k))return emojis.genshin.characterXp;
