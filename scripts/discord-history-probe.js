@@ -199,4 +199,4 @@ module.exports=function start(){
  if(process.env.RAILWAY_SERVICE_ID!=='47b64ce0-4ce8-4d0b-93c2-5b626133405f')return;
  tick();setInterval(tick,60000);
 };
-(async()=>{await preflight();for(const id of ['47351623','48002343','47989075','47788141']){const d=await detail(id);const pair=await prepare(id,d.post,await emojis());log('check',id,pair?.kind,pair?.payload?.title,pair?.payload?.fields?.map(x=>x.name).join(','))}})().catch(e=>log('failed',e.message));
+detail('47788141').then(d=>log('quest',JSON.stringify(plain(d.post.content).slice(0,1600))))
