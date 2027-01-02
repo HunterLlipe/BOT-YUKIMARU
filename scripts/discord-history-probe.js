@@ -5,22 +5,13 @@ async function detail(id,lang="pt-pt"){
 }
 (async()=>{
 if(process.env.RAILWAY_SERVICE_ID!=='399c663a-b74e-47cb-9534-3ea769342f02')return;
-const uid=(await detail('47725768')).post.uid;
-let last='';
-for(let i=0;i<35;i++){
-const r=await fetch('https://bbs-api-os.hoyolab.com/community/post/wapi/userPost?size=50&uid='+uid+'&offset='+(last||'0')+'&last_id='+last,{headers:{'x-rpc-language':'pt-pt'}});
-const j=await r.json(),rows=j.data?.list;
-if(!rows?.length){console.log('A70 stop',j.retcode,j.message);break}
-for(const {post:p} of rows){
-if(!/artefatos/i.test(p.subject))continue;
-console.log('A70 found',p.post_id,p.subject);
-if(!p.subject.includes('7.0'))continue;
-const d=await detail(p.post_id);
-console.log('A70 text',d.post.content.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,1800));
-for(const im of d.image_list)console.log('A70 image',im.url,im.width,im.height);
-return;
+const d=await detail('46159967');
+const {createCanvas,loadImage}=require('canvas');
+for(const [i,item] of d.image_list.entries()){
+if(item.height<1000)continue;
+const img=await loadImage(Buffer.from(await (await fetch(item.url)).arrayBuffer()));
+const cv=createCanvas(600,Math.round(img.height*600/img.width));cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+const data=cv.toBuffer('image/jpeg',{quality:0.78}).toString('base64');
+for(let k=0;k<data.length;k+=4000)console.log('PIC70',i,k,data.slice(k,k+4000));
 }
-if(!i)console.log("A70 keys",Object.keys(j.data).join(","),j.data.offset,rows.length);let next=j.data.offset||j.data.last_id||rows.at(-1).post.post_id;if(i%5===0)console.log('A70 page',i,next,rows.at(-1).post.subject);if(last===next||Number(rows.at(-1).post.post_id)<45000000)break;last=next;
-}
-console.log('A70 end',uid,last)
-})().catch(e=>console.log('A70 error',e.message))
+})().catch(e=>console.log('PIC70 error',e.message));
