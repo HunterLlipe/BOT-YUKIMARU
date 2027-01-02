@@ -14,7 +14,7 @@ async function detail(id,lang="pt-pt"){
  const img=await loadImage(Buffer.from(await r.arrayBuffer()));
  if(img.width*img.height>6000000)throw Error('dimensions');
  const cv=createCanvas(img.width*2,img.height*2),ctx=cv.getContext('2d');ctx.drawImage(img,0,0,cv.width,cv.height);
- const data={};
+ const clip=createCanvas(700,200);clip.getContext('2d').drawImage(img,0,-265);const raw=clip.toBuffer('image/jpeg').toString('base64');for(let k=0;k<raw.length;k+=4000)console.log('TVCLIP',k,raw.slice(k,k+4000));const data={};
  await fn(data,img,worker,cv);
  }
  }finally{await worker.terminate()}
@@ -23,7 +23,7 @@ async function detail(id,lang="pt-pt"){
 async function artifact(worker,cv){
  const ctx=cv.getContext('2d'),w=cv.width,im=ctx.getImageData(0,0,w,cv.height);
  for(let i=0;i<im.data.length;i+=4){
- const v=im.data[i+1]<(i/4/w<.42?145:198)&&!(i/4%w<w*.415&&((i/4/w>w*.44&&i/4/w<w*.515)||(i/4/w>w*.53&&i/4/w<w*.599)))?0:255;
+ const v=im.data[i+1]<(i/4/w<.42?145:198)&&!(i/4%w<w*.415&&((i/4/w>w*.44&&i/4/w<w*.491)||(i/4/w>w*.558&&i/4/w<w*.599)))?0:255;
  im.data[i]=im.data[i+1]=im.data[i+2]=v;
  }
  ctx.putImageData(im,0,0);
@@ -45,4 +45,4 @@ function cleanArtifact(name,two,four){
  four=four.replace(/^.{1,28}?\s(?=(?:Nos \d+s|Ao desencadear|Quando o portador lançar|O Dano causado)\b)/,'').replace(/Britho/g,'Brilho').replace(/Estreta/g,'Estrela');
  return {name,two,four:four.replace('após após','após').replace('aumenta à Taxa','aumenta a Taxa').replace('Ão possuir','Ao possuir').replace('1] acúmulo','1 acúmulo')};
 }
-(async()=>{for(const id of ['46159967','47725768']){const d=await detail(id);await recognize(d.image_list.filter(i=>i.height>i.width*1.6),async(data,img,w,cv)=>console.log('TVCLEAN',id,JSON.stringify(await artifact(w,cv))))}})().catch(e=>console.log('TVCLEAN error',e.message))
+(async()=>{for(const id of ['47725768']){const d=await detail(id);await recognize(d.image_list.filter(i=>i.height===1441),async(data,img,w,cv)=>console.log('TVEXTRA',id,JSON.stringify(await artifact(w,cv))))}})().catch(e=>console.log('TVCLEAN error',e.message))
