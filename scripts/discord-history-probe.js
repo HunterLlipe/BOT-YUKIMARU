@@ -164,3 +164,27 @@ const {extractCodes}=require('../core/discordCodeHistory');
 verify().catch(e=>console.log('ERROR verification',e.message));
 scan(true).catch(e=>console.log('ERROR sample',e.message)).finally(()=>{tick();setInterval(tick,60000)});
 }
+
+async function compareTeyvat(){
+const msgs=[];let before;
+for(let i=0;i<4;i++){
+ const q=new URLSearchParams({limit:'100'});if(before)q.set('before',before);
+ const batch=await rest.get(Routes.channelMessages(source),{query:q});
+ msgs.push(...batch);before=batch.at(-1)?.id;if(batch.length<100||Date.parse(batch.at(-1).timestamp)<Date.now()-15*86400000)break;
+}
+console.log('AUDIT coverage',msgs.length,msgs[0].timestamp,msgs.at(-1).timestamp);
+const body=m=>[m.content,...m.embeds.flatMap(e=>[e.title,e.description,e.url])].join(' ');
+const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const links=msgs.map(body).join(' ');
+for(const m of msgs.filter(m=>/youtu/i.test(body(m))).slice(0,6))console.log('AUDIT posted',m.timestamp,m.content.split('\n')[0].slice(0,120),m.id);
+const list=await feed(2,3);
+for(const x of list){
+const p=x.post;if(/cut[ -]?scene|cinemática|spoiler/i.test(p.subject))continue;
+const d=await detail(p.post_id);
+const url=youtube(d);
+const title=norm(p.subject.split('|')[0]);
+const match=msgs.find(m=>norm(body(m)).includes(title)||(url&&body(m).includes(url.slice(-11)))||body(m).includes('/article/'+p.post_id));
+console.log('AUDIT post',p.post_id,p.created_at,p.subject,url||'-',match?.id||'absent',!!d.video);
+}
+}
+if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02')compareTeyvat().catch(e=>console.log('AUDIT error',e.message));
