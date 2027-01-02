@@ -37,10 +37,23 @@ const me=await rest.get(Routes.user('@me'));
 const {items}=await rest.get('/applications/'+me.id+'/emojis');
 return items.filter(x=>/gi_elemento/i.test(x.name));
 }
-(async()=>{
-const es=await emojis();console.log('EMOTES',es.map(x=>x.name+':'+x.id).join(','));
-const l=await feed(2,3);
-const v=l.find(x=>x.post.subject.startsWith('Videoclipe'));
-const d=await detail(v.post.post_id);
-console.log('INFO',JSON.stringify([v.video,d.video,d.post.content,d.post.structured_content]).slice(0,1100));
-})().catch(e=>console.log('ERROR',e.message));
+async function fix(){
+const es=await emojis(),cry=es.find(x=>x.name==='TH_GI_elemento_cryo');
+const id='1588812219477524544';
+const m=await read(test,id);
+if(!m.content.includes('Exemplo histórico')||!cry)throw Error('unexpected example');
+const embeds=m.embeds;
+const f=embeds[0].fields[0];
+if(f.value.includes('1529709445674963015')){
+ f.value=f.value.replace('1529709445674963015',cry.id);
+ await rest.patch(Routes.channelMessage(test,id),{body:{embeds,allowed_mentions:{parse:[]}}});
+}
+console.log('FIXED',(await read(test,id)).embeds[0].fields[0].value);
+}
+fix().catch(e=>console.log('ERROR',e.message));
+(async()=>{for(const lang of ['pt-pt','ja-jp','en-us']){
+ const l=await feed(2,3,lang);
+ const v=l.find(x=>/And the Snow Falls/i.test(x.post.subject)&&!/EP Especial/i.test(x.post.subject));
+ if(v){const d=await detail(v.post.post_id);console.log('VIDEO',lang,v.post.subject,v.post.created_at,JSON.stringify(d.post).match(/.{0,12}youtu.{0,66}/gi)?.slice(0,3).join(' '));}
+ else console.log('VIDEO',lang,l[0].post.subject);
+}})().catch(e=>console.log('ERROR',e.message));
