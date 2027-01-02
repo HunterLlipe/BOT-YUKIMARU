@@ -61,9 +61,11 @@ function render(kind,title,body,image,es,icon){
  description=body.split(/(?:◆|◇|✦|⚜|\n.*(?:Gnosis|Visão|Constelação|Título)\s*[:：])/i)[0].trim();
  }
  if(kind==='quest'){
- const parts=body.split(/(?:^|\n)[〓◆◇✦【 ]*(Elegibilidade|Pré-requisitos|Início|Horário de Início|Disponibilidade|Condições de Participação)[〓】 :：]*\n?/i);
+ const parts=body.split('\n').filter(line=>!line.startsWith('※')).join('\n').split(/(?:^|\n)[〓◆◇✦【 ]*(Elegibilidade|Pré-requisitos|Início|Horário de Início|Disponibilidade(?: da Missão)?|Requisitos para (?:o )?Desbloqueio(?: da Missão)?|Condições de Desbloqueio|Condições de Participação)[〓】 :：]*\n?/i);
  description=parts[0].trim();
  for(let i=1;i<parts.length;i+=2)fields.push({name:/início|disponibilidade/i.test(parts[i])?'[Início]':'[Elegibilidade]',value:parts[i+1].trim(),inline:false});
+ for(const f of fields)if(f.name==='[Elegibilidade]')f.value=f.value.split('\n').map(x=>'✦ '+x.replace(/^[✦◆●•]\s*/,'')).join('\n');
+ fields.sort((a,b)=>a.name.localeCompare(b.name));
  if(!fields.length)return;
  }
  if(['maintenance','gear'].includes(kind)&&description.length>3500)description=description.slice(0,3400)+'…';
@@ -141,9 +143,11 @@ async function prepare(id,p,es){
  if(/cut[ -]?scene|cinemática|spoiler|cena (de animação|animada)/i.test(p.subject+' '+body))return;
  const kind=classify(p.subject,body)||(youtube(d)?'video':null);
  if(!kind)return;
+ if(kind==='drip'&&!/◆\s*Nome\s*:/i.test(body))return;
  const image=(kind==='drip'&&d.image_list?.find(i=>i.width===i.height)?.url)||d.image_list?.[0]?.url||d.post.images?.[0];
  const payload=kind==='video'?await video(p,d):render(kind,p.subject,body,image,es,await hunterIcon());
  if(!payload)throw Error('missing fields or video');
+ if(kind!=='video'&&(payload.title.length>256||payload.fields.length>25))throw Error('embed limits');
  if(['maintenance','gear'].includes(kind))payload.url='https://www.hoyolab.com/article/'+id;
  const bannerId=kind==='maintenance'?'1235115474325340160':['gear','drip'].includes(kind)?'1235115364359209011':'1235115349712699393';
  const banner=(await read(channel,bannerId)).attachments[0];
@@ -199,4 +203,4 @@ module.exports=function start(){
  if(process.env.RAILWAY_SERVICE_ID!=='47b64ce0-4ce8-4d0b-93c2-5b626133405f')return;
  tick();setInterval(tick,60000);
 };
-detail('47788141').then(d=>log('quest',JSON.stringify(plain(d.post.content).slice(0,1600))))
+(async()=>{await preflight();for(const id of ['47351623','48002343','47989075','47788141']){const d=await detail(id);const pair=await prepare(id,d.post,await emojis());log('check',id,pair?.kind,pair?.payload?.title,pair?.payload?.fields?.map(x=>x.name).join(','))}})().catch(e=>log('failed',e.message));
