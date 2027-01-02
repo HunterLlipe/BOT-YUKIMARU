@@ -68,7 +68,6 @@ function render(kind,title,body,image,es,icon){
  fields.sort((a,b)=>a.name.localeCompare(b.name));
  if(!fields.length)return;
  }
- if(['maintenance','gear'].includes(kind)&&description.length>3500)description=description.slice(0,3400)+'…';
  if(!description||(!image&&!['maintenance','gear'].includes(kind))||description.length>4096||fields.some(f=>!f.value||f.value.length>1024)||description.length+JSON.stringify(fields).length>5500)return;
  return {title,description,fields,color:kind==='drip'?39129:10509236,image:image?{url:image}:undefined,footer:{text:'Taverna Hunter',icon_url:icon}};
 }
@@ -104,14 +103,14 @@ async function publish(m){
  try{await rest.post(Routes.channelMessageCrosspost(source,m.id))}
  catch(e){if(e.code!==40033)throw e}
 }
-async function deliver(id,kind,payload,banner,me){
+async function deliver(id,kind,payload,banner,me,notification,files=[]){
  const history=await recent();
- const name='teyvat-'+id+'.png';
+ const name='teyvat-'+id.split('-')[0]+'.png';
  const own=m=>m.author.id===me;
  const first=history.find(m=>own(m)&&m.attachments.some(a=>a.filename===name));
  const matched=history.find(m=>kind==='video'?payload.match(/watch\?v=([\w-]+)/g).some(v=>m.content.includes(v.slice(8))):m.embeds.some(e=>e.title===payload.title));
  if(matched&&!first){log('already present',id);return}
- const send=(suffix,body,files)=>rest.post(Routes.channelMessages(source),{body:{...body,allowed_mentions:{parse:[]},nonce:'ty'+id+suffix,enforce_nonce:true},files});
+ const send=(suffix,body,files)=>rest.post(Routes.channelMessages(source),{body:{allowed_mentions:{parse:[]},...body,nonce:'ty'+id+suffix,enforce_nonce:true},files});
  let b=first;
  if(!b){
  const r=await fetch(banner.url,{signal:AbortSignal.timeout(15000)});
@@ -120,7 +119,7 @@ async function deliver(id,kind,payload,banner,me){
  }
  await publish(b);
  if(matched&&!own(matched))return;
- const m=matched||await send('n',kind==='video'?{content:payload}:{embeds:[payload]});
+ const m=matched||await send('n',kind==='video'?{content:payload}:{embeds:[payload],...notification},files);
  if(kind==='video'){
  let valid=false;
  for(const delay of [1500,4000,9000]){
@@ -145,14 +144,14 @@ async function prepare(id,p,es){
  if(!kind)return;
  if(kind==='drip'&&!/◆\s*Nome\s*:/i.test(body))return;
  const image=(kind==='drip'&&d.image_list?.find(i=>i.width===i.height)?.url)||d.image_list?.[0]?.url||d.post.images?.[0];
- const payload=kind==='video'?await video(p,d):render(kind,p.subject,body,image,es,await hunterIcon());
+ if(kind==='gear')return gear(d,p.subject,body,await hunterIcon());
+ const payload=kind==='maintenance'?maintenance(p.subject,body,d.image_list||[],await hunterIcon()):kind==='video'?await video(p,d):render(kind,p.subject,body,image,es,await hunterIcon());
  if(!payload)throw Error('missing fields or video');
  if(kind!=='video'&&(payload.title.length>256||payload.fields.length>25))throw Error('embed limits');
- if(kind==='maintenance'||(kind==='gear'&&!/\barmas?\b/i.test(p.subject)))payload.url='https://www.hoyolab.com/article/'+id;
  const bannerId=kind==='maintenance'?'1235115474325340160':['gear','drip'].includes(kind)?'1235115364359209011':'1235115349712699393';
  const banner=(await read(channel,bannerId)).attachments[0];
  if(!banner)throw Error('no banner');
- return {kind,payload,banner};
+ return {kind,payload,banner,notification:notice(kind,body)};
 }
 
 const done=new Set();
@@ -171,7 +170,7 @@ async function scan(){
  if(!(p.created_at>=Math.max(activation,Date.now()/1000-86400))||done.has(id))continue;
  try{
  const pair=await prepare(id,p,es);
- if(pair)await deliver(id,pair.kind,pair.payload,pair.banner,me.id);
+ if(pair)for(const [i,x] of [pair].flat().entries())await deliver(i?id+'-'+i:id,x.kind,x.payload,x.banner,me.id,x.notification,x.files);
  done.add(id);
  }catch(e){failed=true;log('pending',id,e.message)}
  }
@@ -203,3 +202,126 @@ module.exports=function start(){
  if(process.env.RAILWAY_SERVICE_ID!=='47b64ce0-4ce8-4d0b-93c2-5b626133405f')return;
  tick();setInterval(tick,60000);
 };
+function maintenancePreview({version,stamp,pc,mobile,matchingImage,icon}){
+ const fields=[];
+ if(Number.isSafeInteger(stamp)&&stamp>0)fields.push({name:'Início da manutenção',value:'<t:'+stamp+':F> • <t:'+stamp+':R>',inline:false});
+ const sizes=[['PC',pc],['Dispositivos móveis',mobile]].filter(([,v])=>/^\d+(?:[.,]\d+)?$/.test(String(v))&&Number(String(v).replace(',','.'))>0).map(([k,v])=>'**'+k+'** — '+String(v).replace('.',',')+' GB');
+ if(sizes.length)fields.push({name:'[Descrição do pré-download]',value:'Espaço estimado para o pré-download\n'+sizes.join('\n'),inline:false});
+ return {title:'Aviso de Manutenção da Versão '+version,description:'Caro(a) Viajante,\nA equipe de desenvolvimento realizará uma manutenção para atualizar o jogo para a versão '+version+'.'+(sizes.length?'\n\nVocê pode baixar parte dos recursos com antecedência para entrar no jogo mais rapidamente após a manutenção.':''),fields,color:15695665,image:{url:matchingImage||'https://upload-os-bbs.hoyolab.com/upload/2026/06/26/0/99f9c7235fc4754ba50560467adbb166_3114265298582189115.jpeg'},footer:{text:'Taverna Hunter',icon_url:icon}};
+}
+
+const traveler='839061096001568808';
+function notice(kind,body){
+ if(kind!=='drip')return {allowed_mentions:{parse:[]}};
+ const name=body.match(/◆\s*Nome\s*[:：]\s*([^\n◆]+)/i)?.[1].trim();
+ if(!name||name.length>90||/[<>@]/.test(name))throw Error('nome de drip');
+ return {content:'<@&'+traveler+'>, '+name+' vai chegar na próxima versão de Genshin Impact!',allowed_mentions:{parse:[],roles:[traveler]}};
+}
+function maintenance(title,body,images,icon){
+ const version=title.match(/versão\s*(\d+\.\d+)/i)?.[1];
+ const date=body.match(/(\d{4})[/-](\d\d?)[/-](\d\d?)\s+(\d\d?):(\d\d)\s*\(UTC\s*([+-]\d+)\)/i);
+ if(!version||!date)throw Error('horário ou versão ausente');
+ const [,y,m,d,h,min,offset]=date;
+ const stamp=Date.UTC(+y,m-1,+d,h-offset,+min)/1000;
+ const pc=body.match(/\bPC\s*[:：]\s*(\d+(?:[.,]\d+)?)\s*GB/i)?.[1];
+ const mobile=body.match(/(?:Móvel|Dispositivos móveis|Mobile)\s*[:：]\s*(\d+(?:[.,]\d+)?)\s*GB/i)?.[1];
+ const matchingImage=images.find(i=>Math.abs(i.width/i.height-1080/390)<0.15)?.url;
+ const e=maintenancePreview({version,stamp,pc,mobile,matchingImage,icon});
+ e.title=title;
+ const hours=body.match(/durar\s+(\d+)\s*horas/i)?.[1];
+ if(hours)e.fields[0].value+='\nDuração prevista de **'+hours+' horas**.';
+ return e;
+}
+async function recognize(images,fn,full=true){
+ const {createWorker,OEM}=require('tesseract.js');
+ const {langPath}=require('@tesseract.js-data/por');
+ const {createCanvas,loadImage}=require('canvas');
+ const worker=await createWorker('por',OEM.LSTM_ONLY,{langPath,cacheMethod:'none'});
+ try{
+ for(const item of images){
+ const u=new URL(item.url);if(u.protocol!=='https:'||!u.hostname.endsWith('.hoyolab.com'))throw Error('image host');
+ const r=await fetch(u,{signal:AbortSignal.timeout(15000),redirect:'error'});if(!r.ok)throw Error('image');
+ const img=await loadImage(Buffer.from(await r.arrayBuffer()));
+ if(img.width*img.height>6000000)throw Error('dimensions');
+ const cv=createCanvas(img.width*2,img.height*2),ctx=cv.getContext('2d');ctx.drawImage(img,0,0,cv.width,cv.height);
+ const {data}=full?await worker.recognize(cv.toBuffer(),{},{text:true}):{data:{}};
+ await fn(data,img,worker,cv);
+ }
+ }finally{await worker.terminate()}
+}
+
+async function artifact(worker,cv){
+ const original=cv.toBuffer();
+ const ctx=cv.getContext('2d'),w=cv.width,im=ctx.getImageData(0,0,w,cv.height);
+ for(let i=0;i<im.data.length;i+=4){
+ const v=im.data[i+1]<(i/4/w<.42?145:198)&&!(i/4%w<w*.415&&((i/4/w>w*.44&&i/4/w<w*.515)||(i/4/w>w*.53&&i/4/w<w*.599)))?0:255;
+ im.data[i]=im.data[i+1]=im.data[i+2]=v;
+ }
+ ctx.putImageData(im,0,0);
+ let png=cv.toBuffer();
+ async function region(x,y,width,height,mode){
+ await worker.setParameters({tessedit_pageseg_mode:mode});
+ const r=await worker.recognize(png,{rectangle:{left:Math.round(x*w),top:Math.round(y*w),width:Math.round(width*w),height:Math.round(height*w)}});
+ return r.data.text.trim().replace(/\s+/g,' ');
+ }
+ const name=await region(.07,.25,.86,.115,'7');
+ let two=await region(.416,.438,.57,.092,'7');
+ if(!/\d/.test(two)){
+ const second=await worker.recognize(original,{rectangle:{left:Math.round(.09*w),top:Math.round(.515*w),width:Math.round(.80*w),height:Math.round(.043*w)}});
+ const continuation=second.data.text.trim();
+ if(/^em\s+\d+(?:[.,]\d+)?%\.?$/i.test(continuation))two+=' '+continuation;
+ else{
+ const raw=await require('canvas').loadImage(original);ctx.drawImage(raw,0,0);
+ const backup=ctx.getImageData(0,0,w,cv.height);
+ for(let i=0;i<backup.data.length;i+=4){
+ const v=backup.data[i+1]<198&&!(i/4%w<w*.415&&i/4/w>w*.44&&i/4/w<w*.491)?0:255;
+ backup.data[i]=backup.data[i+1]=backup.data[i+2]=v;
+ }
+ ctx.putImageData(backup,0,0);
+ const old=png;png=cv.toBuffer();
+ const full=await region(.08,.427,.88,.117,'6');png=old;
+ const pos=full.indexOf(two);
+ if(pos>=0)two=full.slice(pos);
+ }
+ }
+ const four=await region(.08,.537,.85,Math.max(.14,cv.height/w-1.79),'6');
+ return cleanArtifact(name,two,four);
+}
+function cleanArtifact(name,two,four){
+ name=name.replace(/^(?:[a-z]{1,2}|[A-Z]) (?=[A-ZÀ-Ú])/,'').replace(/ (?:[a-z]|[A-Z]{1,2}\.?)$/,'');
+ two=two.replace(/^[^\p{L}]+/u,'').replace(/ATQ\+/,'ATQ +').replace(/%,$/,'%.');
+ four=four.replace(/^.{1,28}?\s(?=(?:Nos \d+s|Ao desencadear|Quando o portador lançar|O Dano causado)\b)/,'').replace(/Britho/g,'Brilho').replace(/Estreta/g,'Estrela');
+ return {name,two,four:four.replace('após após','após').replace('aumenta à Taxa','aumenta a Taxa').replace('Ão possuir','Ao possuir').replace('1] acúmulo','1 acúmulo')};
+}
+
+const boldNumbers=s=>s.replace(/\d+(?:[.,]\d+)?%/g,'**$&**');
+async function gear(d,title,body,icon){
+ const images=d.image_list||[],cards=images.filter(i=>i.height>i.width*1.6);
+ const version=title.match(/versão\s*(\d+\.\d+)/i)?.[1], weapons=/armas?/i.test(title);
+ if(!version||!cards.length)throw Error('prévia incompleta');
+ const banner=(await read(channel,'1235115364359209011')).attachments[0];
+ const base={color:16172079,footer:{text:'Taverna Hunter',icon_url:icon}};
+ const names=Array.from(body.matchAll(/["“]([^"”\n]+?)\s*\((?:Arco|Espadão|Espada|Lança|Catalisador)\)["”]/gi),m=>m[1].trim());
+ const entries=[],fields=[];
+ await recognize(cards,async(data,img,worker,cv)=>{
+ if(!weapons){
+ const {name,two,four}=await artifact(worker,cv);
+ if(!/^[\p{L}][\p{L} '’,-]{3,65}$/u.test(name)||!/\d/.test(two)||/em \.|mais \./.test(four)||four.length<30||!/[.!]$/.test(four)||/[|<>]/.test(two+four))throw Error('conjunto ilegível');
+ fields.push({name:'◆  __'+name+'__',value:'\x602 peças\x60  '+boldNumbers(two)+'\n\n\x604 peças\x60  '+boldNumbers(four.replace(/\. (?=Esse efeito|Quando o portador|Depois que|Ao possuir)/g,'.\n\n')),inline:false});return;
+ }
+ const text=data.text.replace(/\bO\.(\d+s)/g,"0.$1").replace(/\bl(\d+s)/g,"1$1"),stats=text.match(/ATQ Básico\s+(\d{3})\s+([^\n]+?)\s+(\d+(?:[.,]\d+)?%?)[ \t]*\n/i);
+ const level=text.match(/Nv\.\s*(\d+).*?Refinamento\s*Nv\.\s*([1-5\]])/i);
+ const name=names.find(n=>text.includes(n))||text.match(/^([\p{L}][\p{L} '’,-]+)\n\((?:Arco|Espadão|Espada|Lança|Catalisador)\)/mu)?.[1]||(names.length===cards.length?names[entries.length]:null);
+ if(!stats||!level||!name||data.confidence<78)throw Error('atributos de arma incompletos');
+ const skill=text.slice(stats.index+stats[0].length).split(/Materiais de Ascensão|Como Obter/)[0].split(/\n\s*\n/).flatMap(s=>s.split(/\n(?=[*•])/)).filter(s=>/^[*•]/.test(s.trim())).map(s=>'• '+boldNumbers(s.trim().slice(1).trim().replace(/\s+/g,' '))).join('\n');
+ if(skill.length<25||skill.length>1024||!/[.!*]$/.test(skill))throw Error('habilidade de arma incompleta');
+ const size=Math.round(img.width*.825),height=Math.round(img.width*.95),crop=require('canvas').createCanvas(size,height);
+ crop.getContext('2d').drawImage(img,Math.round((size-img.width)/2),-Math.round(img.width*.18));
+ const file='arma-'+entries.length+'.png';
+ entries.push({kind:'gear',banner,files:[{name:file,data:crop.toBuffer()}],payload:{...base,title:'Descrição da Nova Arma da Versão '+version+' "'+name+'"',description:'(Exemplos baseados no Nv.'+level[1]+' e Rank de Refinamento Nv.'+level[2].replace(']','1')+')',fields:[{name:'[Atributo Secundário]',value:stats[2]+' - '+stats[3],inline:true},{name:'[ATQ Básico]',value:stats[1],inline:true},{name:'[Habilidade]',value:skill,inline:false}],image:{url:'attachment://'+file}}});
+ },weapons);
+ if(weapons){if(new Set(entries.map(x=>x.payload.title)).size!==cards.length||names.length>cards.length)throw Error('armas divergentes');return entries}
+ fields.slice(0,-1).forEach(f=>f.value+='\n\n━━━━━━━━━━━━━━━━━━━━');
+ if(fields.some(f=>f.value.length>1024)||!images[0]?.url)throw Error('conjuntos incompletos');
+ return [{kind:'gear',banner,payload:{...base,title,fields,image:{url:images[0].url}}}];
+}
