@@ -32,4 +32,4 @@ function plain(html){
  for(const p of doc.querySelectorAll('p,li,div,h1,h2,h3'))p.append('\n');
  return doc.body.textContent.replace(/\u00a0/g,' ').split('\n').map(x=>x.trim()).filter(Boolean).join('\n');
 }
-(async()=>{const d=await detail('47351623');console.log('DAN art',JSON.stringify(plain(d.post.content)).slice(0,3000));console.log('DAN imgs',JSON.stringify(d.image_list.map(i=>[i.width,i.height])),d.post.structured_content.slice(0,500));})().catch(e=>console.log('DAN err',e.message));
+detail('47351623').then(d=>{const ops=JSON.parse(d.post.structured_content);console.log('DAN text',JSON.stringify(ops.map(x=>typeof x.insert==='string'?x.insert:'[IMG]').join('').slice(0,1900)));console.log('DAN square',d.image_list[1].url)})
