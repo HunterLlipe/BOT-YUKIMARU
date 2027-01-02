@@ -70,8 +70,9 @@ async function video(p,d){
 const urls=[];
 for(const lang of ['en-us','ja-jp']){
 const l=await feed(2,3,lang);
-const matches=l.filter(x=>Math.abs(x.post.created_at-p.created_at)<90&&!/cutscene|ムービー「.*ネタバレ/i.test(x.post.subject));
-if(matches.length!==1)return;
+const same=l.filter(x=>x.post.post_id===p.post_id);
+const matches=same.length?same:l.filter(x=>Math.abs(x.post.created_at-p.created_at)<90&&!/cutscene|ムービー「.*ネタバレ/i.test(x.post.subject));
+if(matches.length!==1){console.log('DRY ambiguous',lang,matches.length);return;}
 const v=matches[0];
 const obj=await detail(v.post.post_id,lang);
 const url=youtube(obj);
@@ -108,7 +109,7 @@ async function scan(sample=false){
  const bannerId=['gear','drip'].includes(kind)?'1235115364359209011':'1235115349712699393';
  const banner=await read(channel,bannerId);
  if(!banner.attachments[0])throw Error('banner');
- const pair=[{file:banner.attachments[0].filename},kind==='video'?{content:payload}:{embeds:[payload]}];
+ const pair=[{file:banner.attachments[0].filename},{allowed_mentions:{parse:[]},...(kind==='video'?{content:payload}:{embeds:[payload]})}];
  console.log('DRY prepared',kind,id,pair[0].file,JSON.stringify(pair).length);
  if(!sample)seen.add(id);
  count++;
@@ -132,21 +133,34 @@ async function verify(){
  const value=m.embeds[0].fields[0].value;
  console.log('LIVE cryo',value===expected, value.includes(e.id),value.length,e.id);
 }
-async function repair(){
- const id='1588812219477524544';
- const m=await read(test,id);
- const es=await emojis(),e=es.find(x=>x.name==='TH_GI_elemento_cryo');
- const expected='<:'+e.name+':'+e.id+'>Cryo';
- const embed=m.embeds[0];
- if(!embed.title.includes('Anastasya')||!m.content.includes('Exemplo histórico'))throw Error('preview mismatch');
- if(embed.fields[0].value!==expected){
- embed.fields[0].value=expected;
- const {title,description,color,fields,image,footer}=embed;
- await rest.patch(Routes.channelMessage(test,id),{body:{embeds:[{title,description,color,fields,image:{url:image.url},footer:{text:footer.text,icon_url:footer.icon_url}}],allowed_mentions:{parse:[]}}});
+if(process.argv.includes('--history-only')){
+'use strict';
+require('dotenv').config();
+const {REST,Routes}=require('discord.js');
+const {games,TEST_CHANNEL}=require('../core/gameCodes');
+const {extractCodes}=require('../core/discordCodeHistory');
+(async()=>{
+ const rest=new REST({version:'10'}).setToken(process.env.DISCORD_TOKEN);
+ const me=await rest.get(Routes.user('@me'));
+ for(const [game,config] of Object.entries(games)){
+  for(const id of [config.channel,TEST_CHANNEL]){
+   let before,count=0;const codes=new Set();
+   for(;;){
+    const query=new URLSearchParams({limit:'100'});
+    if(before)query.set('before',before);
+    const page=await rest.get(Routes.channelMessages(id),{query});
+    count+=page.length;
+    for(const msg of page)if(msg.author.id===me.id)for(const code of extractCodes(msg,game))codes.add(code);
+    if(page.length<100)break;
+    const next=page.at(-1).id;if(next===before)throw Error('pagination stalled');before=next;
+   }
+   console.log('HISTORY_OK',game,id===TEST_CHANNEL?'test':'official',count,codes.size);
+  }
  }
- await verify();
-}
-if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02'){
-repair().catch(e=>console.log('ERROR verification',e.message));
+ console.log('HISTORY_PROBE_COMPLETE');
+})().catch(e=>{console.error('HISTORY_PROBE_FAILED',e.status||e.code||e.name);process.exitCode=1;});
+
+}else if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02'){
+verify().catch(e=>console.log('ERROR verification',e.message));
 scan(true).catch(e=>console.log('ERROR sample',e.message)).finally(()=>{tick();setInterval(tick,60000)});
 }
