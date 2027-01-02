@@ -6,16 +6,26 @@ const games = {
   genshinimpact: ['hunterviajante'],
   honkaistarrail: ['hunterdesbravador','rotadesbravador','desbravador'],
   wutheringwaves: ['hunterrover'],
-  arknightsendfield: ['hunterendministrador']
+  arknightsendfield: ['hunterendministrador','hunterendministador']
 };
 
-function splitTitle(title) {
-  const suffix = /\s*(?:[|｜│•~—–-])\s*🔴?\uFE0F?\s*live\s+de\s+(.+?)\s*$/iu.exec(title);
-  return {
-    title: suffix ? title.slice(0,suffix.index).trim() : title.trim(),
-    game: norm(suffix?.[1])
-  };
+const patterns = {
+  genshinimpact: /\bgenshin(?:\s*impact)?\b/i,
+  honkaistarrail: /\b(?:hsrr?|(?:honkai\s*)?star\s*rail)\b/i,
+  wutheringwaves: /\b(?:wuwa|wuthering\s*waves)\b/i,
+  arknightsendfield: /\b(?:ark\s*end(?:e|field)?|(?:arknights\s*)?endfield)\b/i
+};
+
+function matchedGames(title) {
+  const words = title.replace(/[^a-z0-9]+/gi,' ');
+  return Object.keys(patterns).filter(key=>patterns[key].test(words));
 }
+
+// Self-contained PNG author icons, no external emoji permissions required.
+const icons = {
+  youtube: 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwAgMAAAAqbBEUAAAACVBMVEUAAAD/AAD///9nGWQeAAAAAXRSTlMAQObYZgAAAntJREFUeAEBcAKP/QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFVVVVVVVVVVUAAAABVVVVVVVVVVVVVAAABVVVVVVVVVVVVVUAABVVVVVVVVVVVVVVQABVVVVVVVVVVVVVVVAAVVVVVVVVVVVVVVVQAFVVVVVVVVVVVVVVUAFVVVVVVVVVVVVVVVQBVVVVVVVVVVVVVVVUAVVVVVVVVVVVVVVVVAFVVVVVVpVVVVVVVVQBVVVVVVapVVVVVVVUAVVVVVVWqlVVVVVVVAFVVVVVVqqlVVVVVVQBVVVVVVaqqlVVVVVUAVVVVVVWqqqVVVVVVAFVVVVVVqqqqVVVVVQBVVVVVVaqqqlVVVVUAVVVVVVWqqqVVVVVVAFVVVVVVqqqVVVVVVQBVVVVVVaqpVVVVVVUAVVVVVVWqlVVVVVVVAFVVVVVVqlVVVVVVVQBVVVVVVaVVVVVVVVUAVVVVVVVVVVVVVVVVAFVVVVVVVVVVVVVVVQBVVVVVVVVVVVVVVVUAFVVVVVVVVVVVVVVUABVVVVVVVVVVVVVVVAAVVVVVVVVVVVVVVVQABVVVVVVVVVVVVVVQAAFVVVVVVVVVVVVVQAAAVVVVVVVVVVVVVQAAAAFVVVVVVVVVVUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM/QionkWn5GAAAAAElFTkSuQmCC',
+  twitch: 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwAgMAAAAqbBEUAAAACVBMVEUAAACRRv////9cUaEsAAAAAXRSTlMAQObYZgAAAntJREFUeAEBcAKP/QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABVVVVVVVVVVVVUAAABVVVVVVVVVVVVVAAABVVVVVVVVVVVVVQAABVVVVVVVVVVVVVUAABVVWqqqqqqqqqpVAABVVVqqqqqqqqqqVQAAVVVaqqqqqqqqqlUAAFVVWqqqqqqqqqpVAABVVVqqqqqqqqqqVQAAVVVaqqqqqqqqqlUAAFVVWqqqVaqlWqpVAABVVVqqqlWqpVqqVQAAVVVaqqpVqqVaqlUAAFVVWqqqVaqlWqpVAABVVVqqqlWqpVqqVQAAVVVaqqpVqqVaqlUAAFVVWqqqVaqlWqpVAABVVVqqqlWqpVqqVQAAVVVaqqpVqqVaqlUAAFVVWqqqVaqlWqpVAABVVVqqqlWqpVqqVQAAVVVaqqpVqqVaqlUAAFVVWqqqqqqqqqlUAABVVVqqqqqqqqqlUAAAVVVaqqqqqqqqlUAAAFVVWqqqqqqqqlUAAABVVVqqqqqqqqlUAAAAVVVaqqqqqqqlUAAAAFVVVVVaqVVVVUAAAABVVVVVWqVVVVUAAAAAVVVVVVqVVVVUAAAAAFVVVVVaVVVVUAAAAAAAAAVVWUAAAAAAAAAAAAAFVVUAAAAAAAAAAAAABVVUAAAAAAAAAAAAAAVVUAAAAAAAAAAAAAAFVUAAAAAAAAAAAAAABVUAAAAAAAAAAAAAAAVUAAAAAAAAAAAAAAAFUAAAAAAAAAAAAAAABUAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAy5rIcPFD5qAAAAAElFTkSuQmCC'
+};
 
 async function youtube() {
   const response = await fetch('https://www.youtube.com/channel/'+channelId+'/live',{
@@ -53,30 +63,33 @@ function template(messages,g) {
     if (m.author.id!==g.ownerId && !m.member?.permissions.has('ManageGuild')) continue;
     const t = m.content.match(/https:\/\/(?:www\.)?twitch\.tv\/(hunterl{1,2}ipe)\/?(?=[\s)>?#]|$)/i);
     if (!t || !/youtu(?:be\.com|\.be)\//i.test(m.content)) continue;
-    const icons = [...m.content.matchAll(/<a?:\w+:\d+>/g)].map(x=>x[0]);
-    const yt = icons.find(x=>/youtube|:yt:/i.test(x));
-    const tw = icons.find(x=>/twitch|:ttv:/i.test(x));
-    if (yt && tw) return {yt,tw,user:t[1].toLowerCase()};
+    return {user:t[1].toLowerCase()};
   }
   throw Error('modelo-ausente');
 }
 
 function payload(v,model,roles) {
-  const {title,game} = splitTitle(v.title);
+  const title = v.title.trim();
   const select = names => {
     const matches = roles.filter(r=>names.includes(norm(r.name)) && !r.managed && !r.permissions.has('Administrator'));
     if (matches.length!==1) throw Error('cargo-'+names[0]);
     return matches[0].id;
   };
   const ids = [select(['expedicoes','expedicao'])];
-  if (Object.hasOwn(games,game)) ids.push(select(games[game]));
-  const content = [
-    title || 'Ao vivo',
-    model.yt+' [YouTube](https://www.youtube.com/watch?v='+v.videoId+')',
-    model.tw+' [Twitch](https://www.twitch.tv/'+model.user+')',
-    ids.map(id=>'<@&'+id+'>').join(' ')
-  ].join('\n');
-  return {content,allowedMentions:{parse:[],roles:ids},nonce:v.videoId,enforceNonce:true};
+  for (const key of matchedGames(title)) {
+    try { ids.push(select(games[key])); }
+    catch (e) { console.warn('[live]',e.message); }
+  }
+  const content = [title || 'Ao vivo',ids.map(id=>'<@&'+id+'>').join(' ')].join('\n');
+  const links = [
+    ['youtube','YouTube','https://www.youtube.com/watch?v='+v.videoId,0xff0000],
+    ['twitch','Twitch','https://www.twitch.tv/'+model.user,0x9146ff]
+  ];
+  const files = links.map(([key])=>({name:key+'.png',attachment:Buffer.from(icons[key],'base64')}));
+  const embeds = links.map(([key,name,url,color])=>({
+    color,author:{name,url,icon_url:'attachment://'+key+'.png'}
+  }));
+  return {content,files,embeds,allowedMentions:{parse:[],roles:ids},nonce:v.videoId,enforceNonce:true};
 }
 
 async function monitor(bot,readYT=youtube,readTW=twitch) {
@@ -101,7 +114,7 @@ async function monitor(bot,readYT=youtube,readTW=twitch) {
     const v = await readYT();
     if (!v || last===v.videoId || !await readTW(model.user)) return;
     const data = payload(v,model,[...(await g.roles.fetch()).values()]);
-    const exists = (await history(c)).some(m=>m.content.includes(v.videoId) &&
+    const exists = (await history(c)).some(m=>(m.content.includes(v.videoId) || m.embeds?.some(e=>e.author?.url==='https://www.youtube.com/watch?v='+v.videoId)) &&
       (m.author.id===bot.user.id || m.author.id===g.ownerId || m.member?.permissions.has('ManageGuild')));
     if (!exists) await c.send(data);
     last = v.videoId;
