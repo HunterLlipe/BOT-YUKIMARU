@@ -165,26 +165,31 @@ verify().catch(e=>console.log('ERROR verification',e.message));
 scan(true).catch(e=>console.log('ERROR sample',e.message)).finally(()=>{tick();setInterval(tick,60000)});
 }
 
-async function compareTeyvat(){
-const msgs=[];let before;
-for(let i=0;i<4;i++){
- const q=new URLSearchParams({limit:'100'});if(before)q.set('before',before);
- const batch=await rest.get(Routes.channelMessages(source),{query:q});
- msgs.push(...batch);before=batch.at(-1)?.id;if(batch.length<100||Date.parse(batch.at(-1).timestamp)<Date.now()-15*86400000)break;
+async function videoPreview(){
+ const ch=await rest.get(Routes.channel(test));
+ if(ch.guild_id!=='825292359960887317'||!ch.name.endsWith('teste-comandos'))throw Error('target');
+ const d=await detail('48002343');
+ const content=(await video(d.post,d))?.replaceAll('Videoclipe em','Teaser em');
+ if(!content||!content.includes('Memórias Irrecuperáveis')||!content.includes('🇬🇧'))throw Error('video');
+ const hist=await rest.get(Routes.channelMessages(source),{query:new URLSearchParams({limit:'100'})});if(hist.some(x=>x.content.includes('Memórias Irrecuperáveis')||x.content.includes('6wyYT35ZfhQ')))throw Error('already posted');
+ const a=(await read(channel,'1235115349712699393')).attachments.find(x=>x.id==='1235115349440204821');
+ const me=await rest.get(Routes.user('@me'));
+ const list=await rest.get(Routes.channelMessages(test),{query:new URLSearchParams({limit:'100'})});
+ const own=list.filter(x=>x.author.id===me.id);
+ const send=(content,files,n)=>rest.post(Routes.channelMessages(test),{files,body:{content,allowed_mentions:{parse:[]},nonce:'video48002343test'+n,enforce_nonce:true}});
+ const name='Noticias_Gerais_GI_48002343.png';
+ let b=own.find(x=>x.attachments.some(y=>y.filename===name));
+ if(!b){
+ const img=await fetch(a.url);if(!img.ok)throw Error('banner');
+ b=await send('',[{name,data:Buffer.from(await img.arrayBuffer())}],1);
+ }
+ console.log('VTEST banner',b.id,b.attachments.length);
+ const m=own.find(x=>x.content===content)||await send(content,[],2);
+ for(const ms of [1500,4000,9000,15000]){
+ await new Promise(r=>setTimeout(r,ms));
+ const check=await read(test,m.id);
+ console.log('VTEST result',m.id,check.content===content,check.mentions.length,check.embeds.map(e=>[e.type,!!e.video?.url,e.title].join(':')).join('|'));
+ if(check.embeds.filter(e=>e.video?.url).length===2)break;
+ }
 }
-console.log('AUDIT coverage',msgs.length,msgs[0].timestamp,msgs.at(-1).timestamp);
-const body=m=>[m.content,...m.embeds.flatMap(e=>[e.title,e.description,e.url])].join(' ');
-const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const links=msgs.map(body).join(' ');
-for(const m of msgs.filter(m=>/youtu/i.test(body(m))).slice(0,6))console.log('AUDIT posted',m.timestamp,m.content.split('\n')[0].slice(0,120),m.id);
-const list=await feed(2,3);
-for(const x of list){
-const p=x.post;if(/cut[ -]?scene|cinemática|spoiler/i.test(p.subject))continue;
-const d=await detail(p.post_id);
-const url=youtube(d);
-const title=norm(p.subject.split('|')[0]);
-const match=msgs.find(m=>norm(body(m)).includes(title)||(url&&body(m).includes(url.slice(-11)))||body(m).includes('/article/'+p.post_id));
-console.log('AUDIT post',p.post_id,p.created_at,p.subject,url||'-',match?.id||'absent',!!d.video);
-}
-}
-if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02')compareTeyvat().catch(e=>console.log('AUDIT error',e.message));
+if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02'&&Date.now()<Date.parse('2027-01-02T08:00:00Z'))videoPreview().catch(e=>console.log('VTEST error',e.message));
