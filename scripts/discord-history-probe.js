@@ -164,3 +164,31 @@ const {extractCodes}=require('../core/discordCodeHistory');
 verify().catch(e=>console.log('ERROR verification',e.message));
 scan(true).catch(e=>console.log('ERROR sample',e.message)).finally(()=>{tick();setInterval(tick,60000)});
 }
+
+async function videoPreview(){
+ const ch=await rest.get(Routes.channel(test));
+ if(ch.guild_id!=='825292359960887317'||!ch.name.endsWith('teste-comandos'))throw Error('target');
+ const d=await detail('47979384');
+ const content=await video(d.post,d);
+ if(!content||!content.includes('And the Snow Falls')||!content.includes('🇬🇧'))throw Error('video');
+ const a=(await read(channel,'1235115349712699393')).attachments.find(x=>x.id==='1235115349440204821');
+ const me=await rest.get(Routes.user('@me'));
+ const list=await rest.get(Routes.channelMessages(test),{query:new URLSearchParams({limit:'100'})});
+ const own=list.filter(x=>x.author.id===me.id);
+ const send=(content,files,n)=>rest.post(Routes.channelMessages(test),{files,body:{content,allowed_mentions:{parse:[]},nonce:'video47979384test'+n,enforce_nonce:true}});
+ const name='Noticias_Gerais_GI_47979384.png';
+ let b=own.find(x=>x.attachments.some(y=>y.filename===name));
+ if(!b){
+ const img=await fetch(a.url);if(!img.ok)throw Error('banner');
+ b=await send('',[{name,data:Buffer.from(await img.arrayBuffer())}],1);
+ }
+ console.log('VTEST banner',b.id,b.attachments.length);
+ const m=own.find(x=>x.content===content)||await send(content,[],2);
+ for(const ms of [1500,4000,9000,15000]){
+ await new Promise(r=>setTimeout(r,ms));
+ const check=await read(test,m.id);
+ console.log('VTEST result',m.id,check.content===content,check.mentions.length,check.embeds.map(e=>[e.type,!!e.video?.url,e.title].join(':')).join('|'));
+ if(check.embeds.filter(e=>e.video?.url).length===2)break;
+ }
+}
+if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02'&&Date.now()<Date.parse('2027-01-02T08:00:00Z'))videoPreview().catch(e=>console.log('VTEST error',e.message));
