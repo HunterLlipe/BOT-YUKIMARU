@@ -8,7 +8,7 @@ if(process.env.RAILWAY_SERVICE_ID!=='399c663a-b74e-47cb-9534-3ea769342f02')retur
 const uid=(await detail('47725768')).post.uid;
 let last='';
 for(let i=0;i<35;i++){
-const r=await fetch('https://bbs-api-os.hoyolab.com/community/post/wapi/userPost?size=50&uid='+uid+'&last_id='+last,{headers:{'x-rpc-language':'pt-pt'}});
+const r=await fetch('https://bbs-api-os.hoyolab.com/community/post/wapi/userPost?size=50&uid='+uid+'&offset='+(last||'0')+'&last_id='+last,{headers:{'x-rpc-language':'pt-pt'}});
 const j=await r.json(),rows=j.data?.list;
 if(!rows?.length){console.log('A70 stop',j.retcode,j.message);break}
 for(const {post:p} of rows){
@@ -20,7 +20,7 @@ console.log('A70 text',d.post.content.replace(/<[^>]+>/g,' ').replace(/\s+/g,' '
 for(const im of d.image_list)console.log('A70 image',im.url,im.width,im.height);
 return;
 }
-let next=j.data.last_id||rows.at(-1).post.post_id;if(i%5===0)console.log('A70 page',i,next,rows.at(-1).post.subject);if(last===next||Number(next)<45000000)break;last=next;
+if(!i)console.log("A70 keys",Object.keys(j.data).join(","),j.data.offset,rows.length);let next=j.data.offset||j.data.last_id||rows.at(-1).post.post_id;if(i%5===0)console.log('A70 page',i,next,rows.at(-1).post.subject);if(last===next||Number(rows.at(-1).post.post_id)<45000000)break;last=next;
 }
 console.log('A70 end',uid,last)
 })().catch(e=>console.log('A70 error',e.message))
