@@ -20,7 +20,7 @@ console.log('A70 text',d.post.content.replace(/<[^>]+>/g,' ').replace(/\s+/g,' '
 for(const im of d.image_list)console.log('A70 image',im.url,im.width,im.height);
 return;
 }
-if(!j.data.last_id||last===j.data.last_id||j.data.is_last)break;last=j.data.last_id;
+let next=j.data.last_id||rows.at(-1).post.post_id;if(i%5===0)console.log('A70 page',i,next,rows.at(-1).post.subject);if(last===next||Number(next)<45000000)break;last=next;
 }
 console.log('A70 end',uid,last)
 })().catch(e=>console.log('A70 error',e.message))
