@@ -177,14 +177,3 @@ const {extractCodes}=require('../core/discordCodeHistory');
 verify().catch(e=>console.log('ERROR verification',e.message));
 scan(true).catch(e=>console.log('ERROR sample',e.message)).finally(()=>{tick();setInterval(tick,60000)});
 }
-
-async function fixFooter(){
- const id='1588815460332339342',m=await read(test,id);
- const {title,description,color,fields,image}=m.embeds[0];
- if(!title.startsWith('Danica -')||m.author.id!==(await rest.get(Routes.user('@me'))).id)throw Error('target');
- const icon_url=await hunterIcon();
- await rest.patch(Routes.channelMessage(test,id),{body:{embeds:[{title,description,color,fields,image:{url:image.url},footer:{text:'Taverna Hunter',icon_url}}],allowed_mentions:{parse:[]}}});
- const e=(await read(test,id)).embeds[0];
- console.log('DAN icon',e.footer.icon_url===icon_url,e.title===title,e.fields[0].value===fields[0].value,e.image.url===image.url);
-}
-if(process.env.RAILWAY_SERVICE_ID==='399c663a-b74e-47cb-9534-3ea769342f02')fixFooter().catch(e=>console.log('DAN icon error',e.message));
